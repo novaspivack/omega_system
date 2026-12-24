@@ -4,6 +4,7 @@
 // at once, here; then Claude looks at the picture itself and corrects the rest.
 import { GM_PROMPT } from './gm-prompt.js';
 import { overhead } from './air.js';
+import { census } from './stage.js';
 
 const NOT = /\b(no|not|never|without|stops?|stopped|no longer|used to|if|would|could)\b/i;
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : typeof v === 'string' ? { shape: v } : {});
@@ -30,7 +31,7 @@ export const PICTURE_PROMPT = `You check the pictures of a serious science-ficti
 
 You get the words the player has just read, the description the picture was made from (JSON), and usually two frames of the picture about a second apart. Trust the frames over the JSON: something listed there may be hidden behind a wall or a table, too dark, too small, out of shot, or swallowed by the floor.
 
-Go through the words. List every visible claim about the place on the monitor: people and what they are doing, creatures, objects and where they lie, light and how it behaves, colours, materials, movement (what is said to drive, walk or come closer must change place between the two frames), sky, damage, number of things. Leave out what is said of other places, the past, plans, thoughts, sounds, smells, and what the text says cannot be seen. Then judge each claim against the frames.
+Go through the words. List every visible claim about the place on the monitor: people and what they are doing, creatures, objects and where they lie, light and how it behaves, colours, materials, movement (what is said to drive, walk or come closer must change place between the two frames), sky, damage, number of people and things. Leave out what is said of other places, the past, plans, thoughts, sounds, smells, and what the text says cannot be seen. Then judge each claim against the frames.
 
 Answer with ONE JSON object and nothing else:
 {"wrong":["short list of the claims that fail, and why"],"update":{...}}
@@ -39,7 +40,8 @@ Answer with ONE JSON object and nothing else:
 - "inside", "sky", "fog", "lamps" and "camera" replace the old value as a whole: repeat what stays.
 - If the words put the player in the air over a place, that place must fill the view below: give "below", and "inside":null if a room is in the way.
 - Keep the place recognisable: same room, same colours, same people. Change as little as gives the player what they were told.
-- What matters in the text must be easy to find: 3 to 7 m from the camera, inside the frame, lit, not hidden. If it is small or far, turn the camera to it, zoom, or put a lamp near it.
+- COUNT. When the words give a number of people or things, that many are drawn and can be counted, all in the frame together, each at the place the words give them (at the tables, in the seats, along the wall), lit. A thing with "repeat" counts as many. A group matters as much as the one person who is named: never turn or zoom to that one and lose the others; stand further back, higher, or widen the view.
+- What matters in the text must be easy to find: 3 to 7 m from the camera (further for a group), inside the frame, lit, not hidden. If it is small or far, turn the camera to it, zoom, or put a lamp near it.
 - Never put rescue text in the picture. If something cannot be drawn with the parts below, build the nearest honest likeness out of solids. If even that is impossible, give a "caption" that claims only what is there, and "cannot":["what could not be shown"].
 - A thing the text mentions gets a "name" in the text's own words.
 
@@ -47,7 +49,7 @@ How pictures are described:
 ${guide()}`;
 
 export function proofBrief(feed, words, second, others = []) {
-  const { frame, told, went, auto, flight, ...f } = feed; return `THE WORDS THE PLAYER HAS JUST READ:\n${String(words || '').slice(-5000) || '(only the caption)'}\n\n${others.length ? `THE SAME REPLY ALSO OPENED OTHER PICTURES: ${others.join('; ')}. This one is "${feed.title || feed.cam || feed.scene}". Hold it only to the words that are about it, and never add what belongs in the others.\n\n` : ''}CAPTION UNDER THE PICTURE:\n${f.caption || '(none)'}\n\nTHE PICTURE'S DESCRIPTION:\n${JSON.stringify(f).slice(0, 14000)}\n\n${second ? 'You corrected this picture a moment ago. These frames show the result. Give an update only if something the words claim still cannot be seen.\n\n' : ''}Answer with the JSON object only.`;
+  const { frame, told, went, auto, flight, ...f } = feed, n = census(feed); return `THE WORDS THE PLAYER HAS JUST READ:\n${String(words || '').slice(-5000) || '(only the caption)'}\n\n${others.length ? `THE SAME REPLY ALSO OPENED OTHER PICTURES: ${others.join('; ')}. This one is "${feed.title || feed.cam || feed.scene}". Hold it only to the words that are about it, and never add what belongs in the others.\n\n` : ''}CAPTION UNDER THE PICTURE:\n${f.caption || '(none)'}\n\nTHE PICTURE'S DESCRIPTION:\n${JSON.stringify(f).slice(0, 14000)}\n\n${n?.all ? `COUNTED BY THE PAGE: ${n.all} ${n.all === 1 ? 'person or being is' : 'people and beings are'} in the description, and about ${n.shown} can be told apart from where the camera stands.\n\n` : ''}${second ? 'You corrected this picture a moment ago. These frames show the result. Give an update only if something the words claim still cannot be seen.\n\n' : ''}Answer with the JSON object only.`;
 }
 const KEYS = ['below', 'from', 'drive', 'things', 'add', 'inside', 'sky', 'fog', 'lamps', 'camera', 'ground', 'groundColor', 'hills', 'ambient', 'lamp', 'light', 'air', 'underwater', 'outside', 'outsideColor', 'caption', 'osd', 'sound', 'color', 'people', 'cannot', 'travel', 'vision', 'light', 'detail', 'place', 'anomaly'];
 export function readProof(text) {

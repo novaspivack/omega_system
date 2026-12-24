@@ -4,6 +4,14 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.1.1
+
+- Groups are drawn whole. When the words say twelve people, twelve are there, seated, lit and in view.
+- The hybrids have a deeper purpose, for players who dig far enough to find it.
+- Something happened on Earth a very long time ago, and somebody still here remembers it.
+- The oldest secret of all now has an answer, the same one in every game.
+- There is one more place to reach than there was, and it is a very long way off. Past that there is no last wall: keep pushing and there is always more.
+
 ## 1.1.0
 
 - The game now makes up new places, people and whole storylines when you go past what it already contains, fits them to the world, and remembers them.

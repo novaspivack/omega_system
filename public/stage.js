@@ -1,7 +1,7 @@
 // The picture and the words must agree. Before a place is drawn, this makes sure that
 // everyone its caption mentions is there, life-size, not hidden and large enough to see.
 // It also works out what the player has clicked on.
-import { eye, extent, resolve, ROLES, now } from './build.js';
+import { copies, eye, extent, resolve, ROLES, now } from './build.js';
 import { mode } from './drive.js';
 import { aloft, sighted } from './air.js';
 
@@ -12,7 +12,7 @@ const WHO = [
   [/^(scientists?|doctors?|nurses?|medics?|researchers?|surgeons?|technicians?|analysts?|biologist|physicist|archaeologist|translator|professor)$/, 'scientist'], [/^(engineers?|workers?|mechanics?|miners?|welders?|drivers?|laborers?|labourers?|cyborg|android)$/, 'worker'],
   [/^(cooks?|chefs?|bakers?)$/, 'cook'], [/^(officers?|captain|pilots?|general|colonel|admiral|commander|major|lieutenant|sergeant)$/, 'officer'], [/^(cleaners?|janitor|sailors?|crewm[ae]n|crew|helmsman|operators?)$/, 'cleaner'],
   [/^(suits?|agents?|director|banker|senator|president|businessm[ae]n|lawyer)$/, 'suit'], [/^(priests?|chaplain|monks?|nuns?|healers?)$/, 'robe'], [/^(prisoners?|inmates?|patients?|captives?)$/, 'prisoner'],
-  [/^(m[ae]n|wom[ae]n|persons?|people|humans?|lady|gentleman|civilians?|somebody|someone|stranger|visitors?|mother|father|sister|brother|elder|figures?|passengers?|volunteers?)$/, 'civilian'],
+  [/^(m[ae]n|wom[ae]n|persons?|people|humans?|lady|gentleman|civilians?|somebody|someone|stranger|visitors?|mother|father|sister|brother|elder|figures?|passengers?|volunteers?|members?|delegates?|jurors?|spectators?|guests?|listeners?|dancers?|singers?|villagers?|students?|workers)$/, 'civilian'],
 ];
 export const roleOf = (v) => { const w = last(v); return w ? (WHO.find(([re]) => re.test(w)) || [])[1] || '' : ''; };
 const ALIEN = /^(aliens?|beings?|greys?|grays?|mantids?|mantis|nordics?|hybrids?|occupant|entity|entities)$/, ANIMAL = /^(creatures?|animals?|beasts?|dogs?|horses?|cattle|cows?)$/;
@@ -21,8 +21,10 @@ const human = (t) => /^(person|astronaut)$/.test(resolve(t.shape));
 
 /* ---------- what the caption says is there ---------- */
 const NOUN = `(?:${WHO.map(([re]) => re.source.slice(2, -2)).join('|')}|${ALIEN.source.slice(2, -2)}|${ANIMAL.source.slice(2, -2)})`;
-const SAID = new RegExp(`(?:\\b(a|an|the|one|two|three|four|several|some|your)\\s+((?:[a-z-]+\\s+){0,3}?))?\\b(${NOUN})\\b(?=\\s*(?:[,.;:!?]|$|\\b(?:is|are|sits?|sitting|seated|stands?|standing|waits?|waiting|lies|lying|walks?|walking|looks?|looking|watch\\w*|holds?|holding|leans?|leaning|sleep\\w*|asleep|kneels?|kneeling|works?|working|at|in|on|by|with|behind|beside|near|facing|faces|under|between|against|alone|has|have|who|turns?|turned|raises?|carr\\w+|runs?|running|crouch\\w*|stares?|staring|reads?|reading|writ\\w+|draws?|drawing|points?|pointing|and)\\b))`, 'gi');
-const COUNT = { two: 2, three: 3, four: 3, several: 3, some: 2 };
+const UNITS = 'x x x x x five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), NUMBER = `${UNITS.slice(5).join('|')}|twenty|thirty|forty|fifty|sixty|(?:a |two )?dozen|\\d{1,3}`; // from five up they are a group, and stand or sit in rows
+const SAID = new RegExp(`(?:\\b(a|an|the|one|two|three|four|several|some|your|${NUMBER})\\s+((?:[a-z-]+\\s+){0,3}?))?\\b(${NOUN})\\b(?=\\s*(?:[,.;:!?]|$|\\b(?:is|are|sits?|sitting|seated|stands?|standing|waits?|waiting|lies|lying|walks?|walking|looks?|looking|watch\\w*|holds?|holding|leans?|leaning|sleep\\w*|asleep|kneels?|kneeling|works?|working|at|in|on|by|with|behind|beside|near|facing|faces|under|between|against|alone|has|have|who|turns?|turned|raises?|carr\\w+|runs?|running|crouch\\w*|stares?|staring|reads?|reading|eats?|eating|dines?|dining|gather(?:ed|s)?|crowd|queues?|queue(?:ing|d)|votes?|voting|argu\\w+|listen\\w*|pray\\w*|play\\w*|sing\\w*|sew\\w*|line|fill|surround|writ\\w+|draws?|drawing|points?|pointing|and)\\b))`, 'gi');
+const COUNT = { two: 2, three: 3, four: 3, several: 3, some: 2 }, TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60 };
+const many = (w) => (/^\d+$/.test(w) ? Math.min(60, +w) : TENS[w] || Math.max(0, UNITS.indexOf(w)) || (/dozen/.test(w) ? 12 : 0));
 export function mentions(text) {
   const s = String(text || ''), out = []; if (!s) return out;
   for (const m of s.matchAll(SAID)) {
@@ -31,8 +33,8 @@ export function mentions(text) {
     if (/\b(no|not|without|of|for|from|by|like|than|until|where|once|expects?|belongs? to|if)\s*(any\s*)?$/.test(before) || /\b(of|no|not|missing|absent|empty|dead)\s/.test(gap)) continue;
     if (/^[^,]{0,30}\b(behind you|out of (view|frame|sight|shot)|off camera|off-camera|unseen|has gone|have gone|is gone|are gone|has left|was here|used to|not here|not there|is missing)\b/.test(after)) continue;
     const near = `${gap} ${after.slice(0, 60)}`, role = roleOf(noun), kind = role === 'child' ? 'child' : role ? 'human' : ALIEN.test(noun) ? 'alien' : 'animal';
-    const pose = /\b(sit|sits|sat|sitting|seated)\b/.test(near) ? 'sit' : /\b(lies|lying|asleep|sleep\w*)\b/.test(near) ? 'down' : /\b(raises?|waves?|waving|hand up)\b/.test(near) ? 'raise' : /\b(holds?|holding|carr\w+)\b/.test(near) ? 'carry' : /\b(walks?|walking|runs?|running)\b/.test(near) ? 'walk' : /\b(stands?|standing|stood|gets? up|got up)\b/.test(near) ? 'stand' : '';
-    out.push({ kind, noun, role, pose, count: COUNT[word(m[1])] || (/(men|women|children|people|s)$/.test(noun) && !/^(mantis)$/.test(noun) ? 2 : 1), table: /\b(table|desk|bench|console)\b/.test(near) });
+    const pose = /\b(sit|sits|sat|sitting|seated|eats?|eating|din(e|es|ing)|vot(e|es|ing))\b/.test(near) ? 'sit' : /\b(lies|lying|asleep|sleep\w*)\b/.test(near) ? 'down' : /\b(raises?|waves?|waving|hand up)\b/.test(near) ? 'raise' : /\b(holds?|holding|carr\w+)\b/.test(near) ? 'carry' : /\b(walks?|walking|runs?|running)\b/.test(near) ? 'walk' : /\b(stands?|standing|stood|gets? up|got up)\b/.test(near) ? 'stand' : '';
+    out.push({ kind, noun, role, pose, count: COUNT[word(m[1])] || many(word(m[1])) || (/(men|women|children|people|s)$/.test(noun) && !/^(mantis)$/.test(noun) ? 2 : 1), table: /\b(table|desk|bench|console)\b/.test(near) });
   }
   return out;
 }
@@ -65,9 +67,9 @@ function spot(f, e, all, h, from, who) { // a clear place to stand, in view, clo
 /* ---------- setting the scene ---------- */
 const done = new WeakMap();
 export function stage(f) {
-  if (!f || typeof f !== 'object') return f; aloft(f); const before = done.get(f); if (before && before[0] === f.things && before[1] === f.caption && before[2] === f.inside && before[3] === f.people && before[5] === f.travel && (before[4] === f.camera || f.camera?.live)) return f;
+  if (!f || typeof f !== 'object') return f; aloft(f); const before = done.get(f); if (before && before[0] === f.things && before[1] === f.caption && before[2] === f.inside && before[3] === f.people && before[5] === f.travel && before[6] === f.lamps && (before[4] === f.camera || f.camera?.live)) return f;
   const clock = { ...now }; now.t = now.s = 0; try { if (f.scene === 'build') { build(f); motion(f); } else if (f.scene === 'room' || f.scene === 'outside') crowd(f); } catch (err) { console.warn('stage', err); } Object.assign(now, clock);
-  done.set(f, [f.things, f.caption, f.inside, f.people, f.camera, f.travel]); return f;
+  done.set(f, [f.things, f.caption, f.inside, f.people, f.camera, f.travel, f.lamps]); return f;
 }
 function crowd(f) {
   const list = (Array.isArray(f.people) ? f.people : []).filter((p) => p && typeof p === 'object').map((p) => ({ ...p, role: p.role in ROLES ? p.role : roleOf(p.role) || 'civilian' }));
@@ -79,12 +81,16 @@ function build(f) {
   for (const t of list) {
     const is = resolve(t.shape), w = last(t.shape), r = !is || is === 'person' ? roleOf(t.role) || roleOf(t.kind) || roleOf(w === 'person' || w === 'human' ? t.name : t.shape) : '';
     if (is === 'person' || (!is && (r || t.pose))) { if (!t.name && last(t.role || t.shape) !== 'person') t.name = String(t.role || t.shape); t.shape = 'person'; if (!(word(t.role) in ROLES)) t.role = r || 'civilian'; }
+    if (resolve(t.shape) === 'table' && Array.isArray(t.size) && !t.repeat && !t.long) { // a long table is several set end to end, not one giant
+      const [w, h, d] = t.size.map(Number), len = Math.max(w, d), y = Number(Array.isArray(t.turn) ? t.turn[0] : t.turn) || 0, a = ((y + (d > w ? 90 : 0)) * Math.PI) / 180; if (len > 2.6 && len < 40) { const n = Math.round(len / 2.1), at = [0, 1, 2].map((i) => Number(t.at?.[i]) || 0), k = len / n, dir = [Math.cos(a), 0, -Math.sin(a)]; t.long = { is: 'table', at, w, h: h > 0.4 && h < 1.4 ? h : 0.9, d, yaw: (y * Math.PI) / 180 }; t.at = at.map((x, i) => x - (dir[i] * k * (n - 1)) / 2); t.size = k * 1.04; if (d > w) t.turn = y + 90; t.repeat = { count: n, step: dir.map((x) => x * k) }; } }
     if (human(t)) { const h = biggest(t.size), kid = word(t.role) === 'child'; if (h && (kid ? h < 0.8 || h > 1.6 : h < 1.5)) delete t.size; } // nobody is a doll: a seated height is not a height
     if (resolve(t.shape) === 'being' && roleOf(t.kind) === 'child') { t.kind = 'hybrid'; t.size ??= 1.2; }
   }
   if (/\b(no one|nobody|room is empty|cell is empty|(has|have|is|are) (gone|left|vanished|disappeared))\b/i.test(f.caption || '')) for (let i = list.length; i--;) if (list[i].added) list.splice(i, 1);
   f.things = list; const e = eye({ ...f, frame: null }), still = f.camera?.path || f.camera?.live;
+  for (const m of said) if (m.count > 4 && m.role && !still) muster(f, list, m, said);
   for (const m of said) { // anyone who is spoken of and missing walks on
+    if (m.count > 4 && m.role) continue;
     const all = list.filter((t) => { const is = resolve(t.shape); return m.kind === 'child' ? (is === 'person' && word(t.role) === 'child') || is === 'being' : m.kind === 'human' ? is === 'being' || (human(t) && word(t.role) !== 'child') : LIVING.has(is) && !human(t); }), have = all.length, inTank = m.kind !== 'human' && list.some((t) => t.holds);
     if (have === 1 && m.count === 1 && m.pose && /^(person|being)$/.test(resolve(all[0].shape))) all[0].pose = m.pose; // as the caption has it
     if (have || inTank) continue;
@@ -101,9 +107,9 @@ function build(f) {
   }
   for (const t of [...list]) { // nobody sits on air
     if (!human(t) || !/sit|seat/.test(word(t.pose)) || list.length > 28 || t.move) continue; const b = extent(t);
-    if (!list.some((o) => { const x = o !== t && extent(o); return x && x.w && !LIVING.has(x.is) && Math.hypot(x.at[0] - b.at[0], x.at[2] - b.at[2]) < Math.max(0.55, Math.min(x.w, x.d) / 2) && x.h < 1.8; })) list.push({ shape: 'chair', at: [b.at[0], b.at[1], b.at[2] + 0.02], turn: t.turn || 0, size: word(t.role) === 'child' ? 0.8 : 1.2, added: true });
+    if (!list.some((o) => { const x = o !== t && extent(o); return x && x.w && !LIVING.has(x.is) && Math.hypot(x.at[0] - b.at[0], x.at[2] - b.at[2]) < Math.max(0.55, Math.min(x.w, x.d) / 2) && x.h < 1.8; })) list.push({ shape: 'chair', ...(t.repeat ? { repeat: t.repeat } : {}), at: [b.at[0], b.at[1], b.at[2] + 0.02], turn: t.turn || 0, size: word(t.role) === 'child' ? 0.8 : 1.2, added: true });
   }
-  f.things = list; f.frame = still ? undefined : framing(f, e, said); if (!f.frame) delete f.frame;
+  f.things = list; f.frame = still ? undefined : gather(f, e) || framing(f, e, said); if (!still) brighten(f); if (!f.frame) delete f.frame;
 }
 // What moves, moves through the place. A machine under way drives across the ground; when it keeps pace with
 // someone who walks, they take steps and everything that stands still goes by; whoever walks gets somewhere.
@@ -140,6 +146,49 @@ function motion(f) {
     if (!f.inside && !f.underwater && !/water|metal|tile|lava|asphalt|concrete|painted|none/.test(word(f.ground)) && list.length < 29 && !list.some((t) => t.scatter)) for (const [size, count, area] of [[0.4, 90, 46], [1.1, 26, 70]]) list.push({ shape: 'rock', name: 'rocks', size: [size * 1.3, size * 0.7, size], mat: /snow|ice/.test(word(f.ground)) ? 'ice' : /grass|mud/.test(word(f.ground)) ? 'rock' : word(f.ground) === 'sand' ? 'sand' : 'rock', color: /snow|ice/.test(word(f.ground)) ? '#9fb0bc' : f.groundColor || '#6e6350', at: [0, -size * 0.12, 14], scatter: { count, area }, roadside: true, ...(f.auto ? {} : { slide: true, lane }) });
   }
   f.things = list;
+}
+/* ---------- groups ---------- */
+// Everybody in the picture, one by one, whether placed singly or drawn as a row.
+export function folk(f) {
+  return things(f).filter((t) => /^(person|astronaut|being)$/.test(resolve(t.shape)) && !t.scatter).flatMap((t) => { const b = extent(t), h = /sit|seat/.test(word(t.pose)) ? b.h * 0.78 : b.h, one = !t.repeat; return copies(t).slice(0, 80).map((at) => ({ t, one, at, h, mid: [at[0], at[1] + h * 0.6, at[2]] })); }).filter((b) => b.h < 4);
+}
+const inShot = (e, b, all) => { const p = project(e, b.mid); return !!p && Math.abs(p.x) < FLAT * 0.94 && Math.abs(p.y) + (b.h * 0.25 * e.zoom) / p.z < 0.95 && (b.h * e.zoom) / p.z > 0.07 && (!all || seen(e, all, b.at, b.h) >= 0.25); };
+// Those who can be told apart: in shot, not behind a wall or a table, and not hidden by whoever stands in front of them.
+function apart(e, who, walls) {
+  const ps = who.map((b) => ({ b, p: inShot(e, b, walls) && project(e, b.mid) })).filter((x) => x.p); return ps.filter(({ b, p }) => { const w = (b.h * 0.13 * e.zoom) / p.z; return !ps.some((o) => o.b !== b && o.p.z < p.z - 0.05 && Math.abs(o.p.x - p.x) < w && Math.abs(o.p.y - p.y) < w * 2.2); }).map((x) => x.b);
+}
+// How many there are, and how many the camera has in view.
+export function census(f) { if (f?.scene !== 'build') return null; const all = folk(f); return { all: all.length, shown: apart(eye(f), all, boxes(f).filter(blocks)).length }; }
+// A group the words number and the picture lacks takes its places: along the tables if there are any, or else in rows.
+function muster(f, list, m, said) {
+  const named = (t) => t.name && /[A-Z]/.test(t.name) && String(f.caption).includes(String(t.name).split(/\s+/).pop()), other = (b) => b.one && said.some((x) => x !== m && x.role && x.role !== m.role && x.role === word(b.t.role)), have = folk(f).filter((b) => !named(b.t) && !other(b) && (m.kind === 'child') === (word(b.t.role) === 'child')).length; let need = m.count - have; if (need < Math.max(1, m.count * 0.15) || list.length > 24) return;
+  const s = f.inside && (Array.isArray(f.inside.size) ? f.inside.size : [7, 3.2, 12]), who = { shape: 'person', role: m.role, name: m.noun, added: true }, put = (t) => { list.push(t); f.things = [...list]; }, r = (x) => Math.round(x * 100) / 100;
+  const tables = boxes(f).map((b) => (b.t.long ? { ...b, ...b.t.long } : b)).filter((b) => /^(box|table|console)$/.test(b.is) && !b.t.cut && (!b.t.repeat || b.t.long) && b.at[1] < 0.3 && b.h > 0.45 && b.h < 1.5 && Math.max(b.w, b.d) > 2.4 && Math.min(b.w, b.d) < 3.2);
+  if (m.pose !== 'walk' && tables.length) {
+    const mid = s ? [0, s[2] / 2] : [0, 10], sides = []; for (const b of tables) { const c = Math.cos(b.yaw), n = Math.sin(b.yaw), x = [c, -n], z = [n, c], [along, off, len, deep] = b.w > b.d ? [x, z, b.w, b.d] : [z, x, b.d, b.w];
+      for (const k of [1, -1]) { const p = [b.at[0] + off[0] * k * (deep / 2 + 0.5), b.at[2] + off[1] * k * (deep / 2 + 0.5)], fits = !s || (Math.abs(p[0]) < s[0] / 2 - 0.35 && p[1] < s[2] - 0.4 && p[1] > 0.8), taken = folk(f).some((q) => Math.hypot(q.at[0] - p[0], q.at[2] - p[1]) < len / 2 && Math.abs((q.at[0] - p[0]) * off[0] + (q.at[2] - p[1]) * off[1]) < 0.6); if (fits && !taken) sides.push({ p, along, len, face: [-off[0] * k, -off[1] * k], out: Math.hypot(p[0] - mid[0], p[1] - mid[1]) - Math.hypot(b.at[0] - mid[0], b.at[2] - mid[1]) }); } }
+    sides.sort((a, b) => b.out - a.out); const room = sides.map((q) => Math.max(1, Math.floor(q.len / 0.75))), use = []; let cap = 0; for (let i = 0; i < sides.length && (cap < need || i < tables.length); i++) { use.push(i); cap += room[i]; }
+    let left = need; use.forEach((i, j) => { const q = sides[i], n = Math.min(room[i], Math.ceil(left / (use.length - j))); if (n < 1) return; left -= n; const gap = Math.min(1.5, q.len / n), from = -((n - 1) / 2) * gap; put({ ...who, pose: m.pose || 'sit', turn: Math.round((Math.atan2(-q.face[0], -q.face[1]) * 180) / Math.PI), at: [r(q.p[0] + q.along[0] * from), 0, r(q.p[1] + q.along[1] * from)], ...(n > 1 ? { repeat: { count: n, step: [r(q.along[0] * gap), 0, r(q.along[1] * gap)] } } : {}) }); }); need = left; if (need < 1) return;
+  }
+  const wide = s ? s[0] - 1.6 : 11, deep = s ? s[2] : 40, per = Math.min(need, Math.max(2, Math.floor(wide / 1.05))), rows = Math.max(1, Math.min(6, Math.round(need / per))), far = Math.max(3.5, Math.min(deep - rows * 1.3 - 0.6, Math.max(6, deep * 0.45)));
+  put({ ...who, pose: m.pose || 'stand', turn: 0, at: [r((-(per - 1) / 2) * 1.05), 0, r(far)], repeat: { count: [per, 1, rows], step: [1.05, 0, 1.3] } });
+}
+// A group belongs in the picture whole. The camera turns, widens, and if it is fixed to a wall may hang elsewhere, until everybody can be counted.
+function gather(f, e) {
+  const from = word(f.from); if (/cockpit|porthole|satellite|telescope/.test(from)) return null; const who = folk(f).filter((b) => Math.hypot(...b.mid.map((x, i) => x - e.at[i])) < 60); if (who.length < 5 && !who.some((b) => !b.one)) return null;
+  const walls = boxes(f).filter(blocks), value = (g) => apart(g, who, walls).reduce((n, b) => n + (b.one ? 2 : 1), 0), most = who.reduce((n, b) => n + (b.one ? 2 : 1), 0), size = (g) => { const z = who.map((b) => { const p = project(g, b.mid); return p ? (b.h * g.zoom) / p.z : 0; }).sort((a, b) => a - b); return z[z.length >> 1]; };
+  if (value(e) >= most * 0.95 && size(e) > 0.2) return null;
+  const aim = (at) => { let look = [0, 1, 2].map((i) => who.reduce((n, b) => n + b.mid[i], 0) / who.length), g = { at, to: look, zoom: 1 }, half = [1, 1]; for (let k = 0; k < 4; k++) { const ps = who.map((b) => { const p = project(g, b.mid); return p && { ...p, r: b.h / 2 / p.z }; }).filter(Boolean); if (!ps.length) return null; const x0 = Math.min(...ps.map((p) => p.x - p.r * 0.5)), x1 = Math.max(...ps.map((p) => p.x + p.r * 0.5)), y0 = Math.min(...ps.map((p) => p.y - p.r)), y1 = Math.max(...ps.map((p) => p.y + p.r)), { f: w, s, v } = lensOf(g), d = Math.hypot(...look.map((x, i) => x - at[i])); half = [(x1 - x0) / 2, (y1 - y0) / 2]; look = look.map((_, i) => at[i] + d * (w[i] + ((x0 + x1) / 2) * s[i] + ((y0 + y1) / 2) * v[i])); g = { at, to: look, zoom: 1 }; }
+    return { ...g, zoom: clamp(1 / Math.max(half[0] / (FLAT * 0.86), half[1] / 0.82, 0.01), 0.62, mode(f) ? 2 : 3.6) }; };
+  const s = f.inside && (Array.isArray(f.inside.size) ? f.inside.size.map(Number) : [7, 3.2, 12]), spots = [e.at]; if (!mode(f) && s && s.every(Number.isFinite)) for (const y of [0.72, 0.9]) for (const x of [0, -0.8, 0.8]) for (const z of [0.3, s[2] - 0.8]) spots.push([(x * s[0]) / 2, Math.min(s[1] * y, 7), z]);
+  let best = null; spots.forEach((at, i) => { const g = aim(at); if (!g) return; const v = value(g) / most + Math.min(size(g), 0.4) * 0.5 - (i ? 0.12 : 0) - (i && at[2] > 1 ? 0.08 : 0); if (!best || v > best.v) best = { v, g, i }; }); if (!best || value(best.g) < value(e)) return null;
+  const r = (x) => Math.round(x * 100) / 100; return { ...(best.i ? { at: best.g.at.map(r) } : {}), look: best.g.to.map(r), zoom: r(best.g.zoom) };
+}
+// Nobody the words count on sits in the dark: a row with no lamp near it gets a soft one.
+function brighten(f) {
+  const rows = things(f).filter((t) => t.repeat && /^(person|astronaut|being)$/.test(resolve(t.shape))); if (!rows.length || !f.inside) return; const lamps = (Array.isArray(f.lamps) ? f.lamps : []).filter((l) => l && !l.added), s = Array.isArray(f.inside.size) ? f.inside.size : [7, 3.2, 12], e = eye(f);
+  for (const t of rows) { const at = copies(t), c = [0, 2].map((i) => at.reduce((n, p) => n + p[i], 0) / at.length); if (lamps.length > 4 || lamps.some((l) => Array.isArray(l.at) && Math.hypot(l.at[0] - c[0], l.at[2] - c[1]) < 4 && (l.power ?? 1) > 0.5)) continue; const d = Math.hypot(e.at[0] - c[0], e.at[2] - c[1]) || 1; lamps.push({ at: [c[0] + ((e.at[0] - c[0]) / d) * 1.2, Math.min(s[1] - 0.4, 3.4), c[1] + ((e.at[2] - c[1]) / d) * 1.2].map((x) => Math.round(x * 100) / 100), color: lamps[0]?.color || '#ffe6c4', power: 1.2, added: true }); }
+  if (lamps.length) f.lamps = lamps;
 }
 // Turn and zoom the camera when the people in a place would be out of shot or only a few dots.
 function framing(f, e, said) {
