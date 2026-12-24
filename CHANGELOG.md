@@ -4,6 +4,12 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.5.0
+
+- The picture now comes through all at once, finished. Until then the monitor hunts for a signal: static, tearing and blurred light that almost locks. The number shows how much of the drawing has arrived.
+- Drawing is faster. Claude is shown one finished example first, so it starts drawing sooner.
+- A row or a crowd of something made of several parts is drawn as many times as it should be. Before, only one appeared.
+
 ## 1.4.0
 
 - Pictures appear sooner. You see the place first, then the people and things in it, while the rest is still being drawn. "PICTURE STILL COMING IN" goes away when it is complete.

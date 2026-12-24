@@ -67,21 +67,16 @@ export function spread(list) {
     if (Array.isArray(g)) return spread(g); if (!g || typeof g !== 'object' || !Array.isArray(g.of)) return [g];
     const at = n3(g.at, [0, 0, 0]).map((x, i) => (Number.isFinite(+g.at?.[i]) ? +g.at[i] : x)), y = yawOf(g), k = Number(g.scale) > 0 ? Number(g.scale) : 1, c = Math.cos(y), s = Math.sin(y), deg = (y * 180) / Math.PI, put = (p) => { const [a, b, d] = [0, 1, 2].map((i) => (+p[i] || 0) * k); return [at[0] + c * a + s * d, at[1] + b, at[2] - s * a + c * d].map((x) => Math.round(x * 1000) / 1000); };
     const big = (v) => (k === 1 ? v : Array.isArray(v) ? v.map(big) : Number(v) ? Number(v) * k : v), parts = spread(g.of).filter((t) => t && typeof t === 'object');
+    const again = g.repeat && typeof g.repeat === 'object' && !Array.isArray(g.repeat) ? { ...g.repeat, step: Array.isArray(g.repeat.step) ? g.repeat.step : [0, 0, Number(g.repeat.step) || 2] } : null; // a row of something made of parts: every part steps the same way
     return parts.map((t, i) => {
       const o = { ...t }; if (!t.on) { o.at = put(Array.isArray(t.at) ? t.at : [0, 0, 0]); if (Array.isArray(t.to)) o.to = put(t.to); if (deg && !(typeof t.turn === 'string' && !Number.isFinite(+t.turn))) o.turn = Array.isArray(t.turn) ? [(+t.turn[0] || 0) + deg, ...t.turn.slice(1)] : (+t.turn || 0) + deg; }
       if (!i && !t.on && o.at.some((x, n) => x !== at[n])) o.whole = [...at];
       if (deg && t.repeat && Array.isArray(t.repeat.step) && !Array.isArray(t.repeat.count)) { const [a, b, d] = t.repeat.step.map(Number); o.repeat = { ...t.repeat, step: [c * a + s * d, b, -s * a + c * d] }; }
+      if (again && !t.on && !t.repeat) o.repeat = again;
       if (k !== 1) { if (t.size !== undefined) o.size = big(t.size); if (t.points) o.points = big(t.points); if (t.deep) o.deep = big(t.deep); }
       if (!i && g.name && !parts.some((x) => word(x.name) === word(g.name))) o.name = g.name; for (const p of ['with', 'move', 'speed', 'range']) if (g[p] !== undefined) o[p] ??= g[p]; return o;
     });
   });
-}
-
-// Does it touch, hold, look at or stand on something that is not in the list (yet)?
-export function lacks(t, list) {
-  const own = (v) => { const w = word(v).replace(/^(the|his|her|their|own|my|its) /, ''); return !w || w.replace(/^(right|left) /, '') in OWN || /^((right|left) )?hands?$/.test(w); };
-  const to = [t.on, t.toward, Array.isArray(t.turn) ? t.turn[0] : t.turn, ...(posed(t) ? frames(t).flatMap((b) => ['right_hand', 'left_hand', 'right_foot', 'left_foot', 'face'].map((p) => (typeof b[p] === 'string' ? b[p] : b[p]?.to))) : [])];
-  return to.some((v) => typeof v === 'string' && !Number.isFinite(+v) && !own(v) && !named(list, v, t));
 }
 
 // "turn" may be the name of whatever they turn to; and nobody looks at something through the back of their head.
