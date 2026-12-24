@@ -38,11 +38,22 @@ float craft(vec3 p,float t){
  vec3 q=abs(p*vec3(1.,.42,1.3));return (q.x+q.y+q.z-1.)*.45;}
 // 0 grey 1 tall 2 mantid 3 hybrid 4 luminous 5 shadow
 float gYaw,gPose,gRaise,gWk;
+// Walking. gPh: how many double steps so far (it comes from the ground covered, so a foot that is down stays put), gAm: 0 standing
+// to 1 walking, gSt: the length of a step, gRn: 0 walk to 1 run. Everybody faces -z.
+float gPh,gAm,gSt,gRn;
+float gTurn(float a,float h){return 3.14159*(smoothstep(-h,h,a)+smoothstep(1.-h,1.+h,a)+smoothstep(2.-h,2.+h,a)-1.);}
+vec3 gStep(float c,float st){c=fract(c);float D=mix(.6,.36,gRn),H=st*D,s; // the ankle: forward, up, and how far the heel is lifted
+ if(c<D){s=c/D;float o=smoothstep(.6,1.,s);return vec3(mix(H,-H,s),.06*o,.65*o-.28*(1.-smoothstep(0.,.16,s)))*gAm;}
+ s=(c-D)/(1.-D);return vec3(mix(-H,H,s*s*(3.-2.*s)),.06*(1.-s)*(1.-s)+mix(.075,.3,gRn)*sin(3.14159*s)*(1.-.5*s),mix(.65,-.28,smoothstep(0.,.85,s)))*gAm;}
+float gDip(float l,float st){float H=st*mix(.6,.36,gRn)*.86;return gAm*(.9*(l-sqrt(max(l*l*.985-H*H,.2*l*l)))+mix(.018,.035,gRn)*cos(12.5664*(gPh-mix(.04,.18,gRn))));}
+vec3 gBend(vec3 a,inout vec3 b,float m,float n,vec3 o){vec3 d=b-a;float l=length(d),f=(m+n)*.995;if(l>f){d*=f/l;l=f;b=a+d;}vec3 u=d/l;float k=(m*m-n*n+l*l)/(2.*l);o=normalize(o-u*dot(o,u));return a+u*k+o*sqrt(max(m*m-k*k,0.));}
+void gLeg(vec3 h,float c,out vec3 k,out vec3 a,out vec3 e,out vec3 t){vec3 s=gStep(c,gSt);a=vec3(h.x*1.05,.09+s.y,h.z-s.x);k=gBend(h,a,.44,.43,vec3(h.x,0,-1));vec3 v=vec3(0,-sin(s.z),-cos(s.z)),w=vec3(0,v.z,-v.y);e=a+w*.045-v*.03;t=a+w*.055+v*.155;}
+void gArm(vec3 s,float c,out vec3 e,out vec3 h){float w=cos(6.28318*c),A=-gAm*w*mix(.44*clamp(gSt/.6,.4,1.2),.75,gRn),B=gAm*(mix(.2,1.4,gRn)+.2*max(-w,0.)),x=s.x>0.?1.:-1.;e=s+.285*vec3(.12*x,-cos(A),-sin(A));h=e+.265*vec3(.02*x,-cos(A+B),-sin(A+B));}
 vec2 being(vec3 p,float t){
  float H=t<.5?1.:t<1.5?1.75:t<2.5?1.6:t<3.5?1.02:1.5; p/=H;
  float br=sin(uT*1.25)*.006,sit=gPose>.5&&gPose<1.5?1.:0.;
  float sw=t>3.5?(n3(p*7.+uT*.7)-.5)*.06:0.;
- vec3 o=p; float dy=sit*.41; vec3 q=p+vec3(0,dy,0); q.x+=sin(uT*.5)*.008*q.y; vec3 a=vec3(abs(q.x),q.yz);
+ vec3 o=p; float dy=sit*.41+(gAm>.001?gDip(.49,gSt/H):0.); vec3 q=p+vec3(0,dy,0); q.x+=sin(uT*.5)*.008*q.y; vec3 a=vec3(abs(q.x),q.yz);
  float th=t<.5?1.:t<1.5?.9:t<2.5?.8:1.12;
  float lean=sit*.09; vec3 b=a-vec3(0,0,-lean*(a.y-.5)*3.);
  float d=ell(b-vec3(0,.79,0),vec3(.125+br,.155,.085+br)*th);
@@ -50,12 +61,13 @@ vec2 being(vec3 p,float t){
  d=smin(d,cap(b,vec3(0,.88,0),vec3(0,1.02,-.01),.032*th),.05);
  vec3 l=vec3(abs(o.x),o.yz);
  if(sit>.5){d=smin(d,cap(l,vec3(.06,.12,0),vec3(.1,.4,-.25),.038*th),.05);d=min(d,cap(l,vec3(.1,.4,-.25),vec3(.085,.03,-.3),.028*th));}
- else{float g=gWk*sin(uT*4.4)*(q.x<0.?-1.:1.),u=gWk*max(0.,cos(uT*4.4)*(q.x<0.?1.:-1.))*.06;vec3 kn=vec3(.075,.27+u*.6,-.025-g*.085-u*.8),ft=vec3(.07,.03+u,.01-g*.17);d=smin(d,cap(a,vec3(.055,.52,0),kn,.04*th),.05);d=smin(d,cap(a,kn,ft,.027*th),.03);d=smin(d,ell(a-ft-vec3(.002,-.012,-.05),vec3(.03,.02,.07)),.03);}
+ else if(gAm>.001){vec3 u=vec3(q.x,o.yz);for(int i=0;i<2;i++){float x=i==0?1.:-1.;vec3 s=gStep(gPh+float(i)*.5,gSt/H),h=vec3(.055*x,.52-dy,0),ft=vec3(.07*x,.03+s.y*.6,.01-s.x),kn=gBend(h,ft,.27,.25,vec3(.1*x,0,-1));d=smin(d,cap(u,h,kn,.04*th),.05);d=smin(d,cap(u,kn,ft,.027*th),.03);vec3 v=u-ft;v.yz=vec2(v.y*cos(s.z)-v.z*sin(s.z),v.y*sin(s.z)+v.z*cos(s.z));d=smin(d,ell(v-vec3(.002*x,-.012,-.05),vec3(.03,.02,.07)),.03);}}
+ else{vec3 kn=vec3(.075,.27,-.025),ft=vec3(.07,.03,.01);d=smin(d,cap(a,vec3(.055,.52,0),kn,.04*th),.05);d=smin(d,cap(a,kn,ft,.027*th),.03);d=smin(d,ell(a-ft-vec3(.002,-.012,-.05),vec3(.03,.02,.07)),.03);}
  vec3 hnd; float side=step(0.,q.x);
  if(t>1.5&&t<2.5){vec3 e=vec3(.2,.72,-.16);hnd=vec3(.07,.92,-.3);d=smin(d,cap(b,vec3(.12,.87,0),e,.02),.03);d=min(d,cap(b,e,hnd,.017));d=min(d,cap(b,hnd,vec3(.05,.76,-.36),.012));}
  else if(gRaise>.5&&side>.5){hnd=vec3(.2,1.02,-.3);vec3 e=vec3(.235,.76,-.12);d=smin(d,cap(b,vec3(.13,.87,0),e,.026*th),.04);d=smin(d,cap(b,e,hnd,.02*th),.02);
   for(int i=0;i<4;i++){float f=float(i)-1.5;d=min(d,cap(b,hnd,hnd+vec3(f*.032,.12-abs(f)*.02,-.01),.0085));}}
- else{vec3 e=sit>.5?vec3(.19,.68,-.14):vec3(.19,.6,.0);hnd=sit>.5?vec3(.06,.62,-.36):vec3(.175,.36,-.07+gWk*.13*sin(uT*4.4)*(q.x<0.?-1.:1.));d=smin(d,cap(b,vec3(.13,.87,0),e,.026*th),.04);d=smin(d,cap(b,e,hnd,.02*th),.02);
+ else{vec3 e=sit>.5?vec3(.19,.68,-.14):vec3(.19,.6,.0);hnd=sit>.5?vec3(.06,.62,-.36):vec3(.175,.36+.03*gAm,-.07+gAm*.16*cos(6.28318*gPh)*(q.x<0.?-1.:1.));d=smin(d,cap(b,vec3(.13,.87,0),e,.026*th),.04);d=smin(d,cap(b,e,hnd,.02*th),.02);
   for(int i=0;i<3;i++){float f=float(i)-1.;d=min(d,cap(b,hnd,hnd+vec3(f*.018,-.1,-.015),.008));}}
  vec3 c=vec3(0,1.13,-.02-lean*1.6); vec3 k=q-c; k.xz=rot(-gYaw)*k.xz; k.yz=rot(sit*.18+sin(uT*.31)*.04)*k.yz; vec3 ka=vec3(abs(k.x),k.yz);
  float hd,ey=9.;float bl=1.-.93*smoothstep(.985,1.,sin(uT*.83)*.5+.5+.5*step(.992,h1(floor(uT*3.))));
@@ -246,18 +258,20 @@ void main(){float pw=uP.x*.5,fl=uP.x>.5&&uP.x<1.5?.35+.65*step(.45,h1(floor(uT*7
  gl_FragColor=vec4(pow(max(c,0.)*1.35,vec3(.72)),1.);}`;
 
 const PERSON = `vec2 mn(vec2 a,float d,float m){return d<a.x?vec2(d,m):a;}
+float gAt;float stroll(int i){float a=mod(uT*.5+float(i)*.7,2.);gAt=(a<1.?a:2.-a)*1.6-.8;gPh=a*1.5;gSt=.533;gAm=1.;gRn=0.;return gTurn(a,.2);} // to and fro, 1.6 m
 vec2 person(vec3 p,float role,float pose){
  float s=role>7.5&&role<8.5?.64:1.;p/=s;if(pose>3.5&&pose<4.5)p=vec3(p.x,p.z+.85,.14-p.y);float sit=step(4.5,pose);p.y+=.4*sit;
- float side=p.x<0.?-1.:1.,wk=pose>.5&&pose<1.5?1.:0.,sw=wk*sin(uT*2.6)*side*.2;p.y+=.006*sin(uT*1.3+role);vec3 a=vec3(abs(p.x),p.yz);
+ float side=p.x<0.?-1.:1.,st=gSt/s;bool go=pose>.5&&pose<1.5&&gAm>.001;vec3 p0=p;float dr=go?gDip(.8,st):0.;p.y+=dr+.006*sin(uT*1.3+role);vec3 a=vec3(abs(p.x),p.yz);
  vec2 r=vec2(9.,0.);
- vec3 kn=sit>.5?vec3(.11,.9,-.44):vec3(.1,.48,sw*.5-.02),ft=sit>.5?vec3(.11,.5,-.44):vec3(.1,.1,sw+.03);float leg=smin(limb(a,vec3(.09,.9,0),kn,.082,.055),limb(a,kn,ft,.053,.043),.02);r=mn(r,leg,12.);
- r=mn(r,ell(a-vec3(.105,ft.y-.05,ft.z-.07),vec3(.052,.05,.13)),14.);
+ if(go)for(int i=0;i<2;i++){float x=i==0?1.:-1.;vec3 g=gStep(gPh+float(i)*.5,st),h=vec3(.09*x,.9-dr,0),f=vec3(.1*x,.1+g.y,.01-g.x),k=gBend(h,f,.42,.4,vec3(.1*x,0,-1));r=mn(r,smin(limb(p0,h,k,.082,.055),limb(p0,k,f,.053,.043),.02),12.);vec3 v=p0-f;v.yz=vec2(v.y*cos(g.z)-v.z*sin(g.z),v.y*sin(g.z)+v.z*cos(g.z));r=mn(r,ell(v-vec3(.005*x,-.05,-.07),vec3(.052,.05,.13)),14.);}
+ else{vec3 kn=sit>.5?vec3(.11,.9,-.44):vec3(.1,.48,-.02),ft=sit>.5?vec3(.11,.5,-.44):vec3(.1,.1,.03);float leg=smin(limb(a,vec3(.09,.9,0),kn,.082,.055),limb(a,kn,ft,.053,.043),.02);r=mn(r,leg,12.);
+ r=mn(r,ell(a-vec3(.105,ft.y-.05,ft.z-.07),vec3(.052,.05,.13)),14.);}
  float to=smin(ell(p-vec3(0,1.2,0),vec3(.185,.33,.125)),cap(a,vec3(0,1.42,.01),vec3(.16,1.41,.01),.075),.09);
  if(role>1.5&&role<2.5||role>3.5&&role<4.5){float y=clamp((1.-p.y)/.5,0.,1.);to=smin(to,max(ell(vec3(p.x,0,p.z),vec3(.17+.06*y,1.,.125+.06*y)),abs(p.y-.8)-.25),.05);}
- vec3 sh=vec3(s<.9?.185:.215,1.41,.01),el=vec3(.265,1.14,.03-sw*.4),ha=vec3(.245,.9,-.06-sw*.9);
+ vec3 sh=vec3(s<.9?.185:.215,1.41,.01),el=vec3(.265,1.14,.03),ha=vec3(.245,.9,-.06);
  if(pose>1.5&&pose<2.5&&side>0.){el=vec3(.3,1.27,-.24);ha=vec3(.26,1.5,-.42);}if(pose>2.5&&pose<3.5){el=vec3(.27,1.13,-.06);ha=vec3(.21,1.08,-.34);}if(sit>.5){el=vec3(.27,1.13,-.04);ha=vec3(.13,1.,-.3);}
- to=smin(to,min(limb(a,sh,el,.053,.041),limb(a,el,mix(el,ha,.86),.041,.034)),.04);r=mn(r,to,11.);
- r=mn(r,ell(a-ha,vec3(.034,.05,.04)),13.);if(pose>1.5&&pose<2.5&&side>0.)r=mn(r,cap(a,ha,ha+vec3(0,.11,-.02),.026),13.);
+ float hn=9.;if(go)for(int i=0;i<2;i++){vec3 h=vec3(i==0?sh.x:-sh.x,sh.yz),e,f;gArm(h,gPh+float(i)*.5,e,f);to=smin(to,min(limb(p,h,e,.053,.041),limb(p,e,mix(e,f,.86),.041,.034)),.04);hn=min(hn,ell(p-f,vec3(.034,.05,.04)));}
+ else{to=smin(to,min(limb(a,sh,el,.053,.041),limb(a,el,mix(el,ha,.86),.041,.034)),.04);hn=ell(a-ha,vec3(.034,.05,.04));}r=mn(r,to,11.);r=mn(r,hn,13.);if(pose>1.5&&pose<2.5&&side>0.)r=mn(r,cap(a,ha,ha+vec3(0,.11,-.02),.026),13.);
  float hk=s<.9?1.34:1.;vec3 hp=(p-vec3(0,1.5,0))/hk+vec3(0,1.5,0);
  float hd=smin(ell(hp-vec3(0,1.665,-.005),vec3(.078,.115,.095))*hk,cap(p,vec3(0,1.45,.015),vec3(0,1.58,.01),.045),.04);hd=smin(hd,(length(hp-vec3(0,1.655,-.1))-.012)*hk,.02);r=mn(r,hd,13.);
  float hr=max(ell(hp-vec3(0,1.69,.012),vec3(.09,.115,.105)),-(hp.z+.035+max(0.,1.7-hp.y)*.55))*hk;if(role>3.5&&role<4.5||role>5.5&&role<6.5)hr=min(hr,length(p-vec3(0,1.72,.13))-.05);r=mn(r,hr,14.);
@@ -275,9 +289,9 @@ float gh(float z){if(uP.x<.5||uP.x>1.5)return 0.;return clamp(floor((z-3.4)/.42)
 vec3 slot(int i){if(uP.x<.5)return i==0?vec3(-.45,0,4.6):i==1?vec3(.55,0,5.9):vec3(-.35,0,8.6);if(uP.x<1.5)return i==0?vec3(-.75,1.6,7.35):i==1?vec3(.35,1.,5.3):vec3(.85,1.6,7.9);return i==0?vec3(-1.05,0,4.5):i==1?vec3(.75,0,4.9):vec3(-.1,0,6.1);}
 float code(int i){return i==0?uQ.y:i==1?uQ.z:uQ.w;}
 vec2 folk(vec3 p){vec2 r=vec2(9.,0.);
- for(int i=0;i<3;i++){float c=code(i);if(c<.5)continue;float pose=floor(c/16.),role=c-pose*16.;vec3 o=slot(i);if(pose>.5&&pose<1.5&&uP.x!=1.)o.z+=sin(uT*.25+float(i))*.7;
+ for(int i=0;i<3;i++){float c=code(i);if(c<.5)continue;float pose=floor(c/16.),role=c-pose*16.;vec3 o=slot(i);vec2 f=vec2(-.35,-1.);if(uP.w>1.5){vec3 t=slot(i==0?1:0);f=t.xz-o.xz;f+=vec2(0,-.45);}f=normalize(f);float g=0.;gAm=0.;if(pose>.5&&pose<1.5&&uP.x!=1.){g=stroll(i);o.xz+=f*gAt;}
   vec3 q=p-o;float b=length(q-vec3(0,.9,0))-1.25;if(b>.3){r.x=min(r.x,b);continue;}
-  vec2 f=vec2(-.35,-1.);if(uP.w>1.5){vec3 t=slot(i==0?1:0);f=t.xz-o.xz;f+=vec2(0,-.45);}f=normalize(f);q=vec3(dot(q.xz,vec2(-f.y,f.x)),q.y,-dot(q.xz,f));
+  q=vec3(dot(q.xz,vec2(-f.y,f.x)),q.y,-dot(q.xz,f));q.xz=rot(g)*q.xz;
   vec2 d=person(q,role,pose);if(d.x<r.x){r=d;gR=role;}}
  return r;}
 float wid(){return uP.x<.5?1.5:uP.x<1.5?1.7:2.9;}
@@ -339,7 +353,7 @@ vec2 map(vec3 p){float g=p.y-.05*vn(p.xz*1.3)*step(1.5,abs(p.x)+step(2.5,uP.x)*9
  else{float h=5.5*smoothstep(10.,18.,p.z+1.5*vn(p.xz*.4))+.5*fbm(p.xz*.8);float d=(p.y-h*step(9.,p.z))*.45;d=max(d,-box(p-vec3(-.6,1.6,10.),vec3(2.7,2.4,4.)));r=mn(r,d,1.);r=mn(r,box(p-vec3(-.6,2.,13.6),vec3(2.8,2.2,.2)),3.);float f=max(box(p-vec3(-.6,1.9,12.1),vec3(3.2,2.7,1.6)),-box(p-vec3(-.6,1.7,11.),vec3(2.6,2.1,3.)));r=mn(r,f,2.);}
  if(uP.z>.5&&uP.z<2.5)r=mn(r,car(tp(p),uP.z-1.),9.);
  if(uP.z>3.5){vec3 q=p-vec3(1.8,0,8.);q.xz=rot(.9)*q.xz;r=mn(r,cow(q,1.),10.);q=p-vec3(-3.6,0,12.);q.xz=rot(-1.1)*q.xz;r=mn(r,cow(q,0.),10.);q=p-vec3(4.4,0,12.6);q.xz=rot(1.9)*q.xz;r=mn(r,cow(q,0.),10.);}
- for(int i=0;i<3;i++){float c=code(i);if(c<.5)continue;float pose=floor(c/16.),role=c-pose*16.;vec3 q=p-slot(i);if(pose>.5&&pose<1.5)q.x-=sin(uT*.2+float(i));float b=length(q-vec3(0,.9,0))-1.25;if(b>.3){r.x=min(r.x,b);continue;}vec2 f=normalize(uP.w>1.5?(i==0?vec2(1.,.1):vec2(-1.,-.4)):vec2(.4,-1.));q=vec3(dot(q.xz,vec2(-f.y,f.x)),q.y,-dot(q.xz,f));vec2 d=person(q,role,pose);d.y+=10.;if(d.x<r.x){r=d;gR=role;}}
+ for(int i=0;i<3;i++){float c=code(i);if(c<.5)continue;float pose=floor(c/16.),role=c-pose*16.;vec3 q=p-slot(i);vec2 f=normalize(uP.w>1.5?(i==0?vec2(1.,.1):vec2(-1.,-.4)):vec2(.4,-1.));float g=0.;gAm=0.;if(pose>.5&&pose<1.5){g=stroll(i);q.xz-=f*gAt;}float b=length(q-vec3(0,.9,0))-1.25;if(b>.3){r.x=min(r.x,b);continue;}q=vec3(dot(q.xz,vec2(-f.y,f.x)),q.y,-dot(q.xz,f));q.xz=rot(g)*q.xz;vec2 d=person(q,role,pose);d.y+=10.;if(d.x<r.x){r=d;gR=role;}}
  return r;}
 vec3 nrm(vec3 p){vec2 e=vec2(.003,0);float d=map(p).x;return normalize(vec3(map(p+e.xyy).x,map(p+e.yxy).x,map(p+e.yyx).x)-d);}
 float sha(vec3 p,vec3 l,float m){float t=.06,s=1.;for(int i=0;i<20;i++){float d=map(p+l*t).x;s=min(s,10.*d/t);t+=clamp(d,.06,.7);if(s<.02||t>m)break;}return clamp(s,0.,1.);}

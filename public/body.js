@@ -34,14 +34,23 @@ export function measure(t, js) { const all = js.flatMap((j) => Object.entries(j)
 
 const F = (x) => { const s = String(Math.round((+x || 0) * 1e4) / 1e4), f = /[.e]/.test(s) ? s : `${s}.`; return f[0] === '-' ? `(${f})` : f; }, V = (a) => `vec3(${F(-a[0])},${F(a[1])},${F(-a[2])})`; // people face -z in the shader, so right and forward turn round
 const SENT = ['hips', 'chest', 'head', 'hr', 'hu', 'face', ...['right', 'left'].flatMap((s) => ['shoulder', 'elbow', 'hand', 'hip', 'knee', 'foot', 'heel', 'toe'].map((k) => `${s}_${k}`))];
+// Is a hand doing something of its own (holding, pointing, touching), or just hanging there?
+export function occupied(t, js, s) { return (t.held || []).includes(s) || frames(t).some((b) => b[`${s}_hand`] && !Array.isArray(b[`${s}_hand`])) || js.some((j) => { const h = j[`${s}_hand`]; return h[1] > j.hips[1] + 0.14 || Math.abs(h[0]) > 0.55 || h[0] * (s === 'right' ? 1 : -1) < -0.02; }); }
+// Only somebody upright can walk: not who crawls, sits, kneels or lies.
+export const upright = (js) => js.every((j) => j.hips[1] > 0.74 && j.hips[1] < 1.1 && j.chest[1] - j.hips[1] > 0.36);
 // Shader text for one body. Parts: 11 top, 21 sleeves, 12 legs, 13 skin, 14 hair, 15 hat, 18 and 19 shoes (right, left), 22 hands, 2 eyes.
-export function figure(id, t, js, { thin = 1, big = 1, hat = 0, bald = 0 } = {}) {
-  const name = Object.fromEntries(SENT.map((k, i) => [k, js.length > 1 ? `j${id}x${i}` : V(js[0][k])])), J = (k) => name[k], r = (x) => F(x * thin); let decl = '', set = '';
+export function figure(id, t, js, { thin = 1, big = 1, hat = 0, bald = 0, gait = '', each = false } = {}) {
+  const name = Object.fromEntries(SENT.map((k, i) => [k, js.length > 1 || gait ? `j${id}x${i}` : V(js[0][k])])), J = (k) => name[k], r = (x) => F(x * thin); let decl = '', set = '';
   if (js.length > 1) { const beat = Math.max(0.12, Math.min(20, +t.beat || 0.8)), n = js.length; decl = `vec3 ${SENT.map((_, i) => `j${id}x${i}`).join(',')};`; set = `{float a=mod(uT/${F(beat)},${F(n)});${js.map((_, i) => `float s${i}=smoothstep(${F(i)},${F(i + 1)},a);`).join('')}${SENT.map((k, i) => `j${id}x${i}=${V(js[0][k])}${js.map((j, m) => { const d = sub(js[(m + 1) % n][k], j[k]); return len(d) > 1e-4 ? `+${V(d)}*s${m}` : ''; }).join('')};`).join('')}}`; }
+  if (gait) { // legs and free arms take steps; what the hands are busy with stays as it was described
+    decl ||= `vec3 ${SENT.map((_, i) => `j${id}x${i}`).join(',')};`; set ||= SENT.map((k, i) => `j${id}x${i}=${V(js[0][k])};`).join(''); const low = js[0].hips[1] - 0.94, busy = ['right', 'left'].filter((s) => occupied(t, js, s));
+    set += `{${gait}float o=gDip(.85,gSt)${low ? `+${F(low)}` : ''};${SENT.filter((k) => !/^(hr|hu|face)$|knee|foot|heel|toe/.test(k)).map((k) => `${J(k)}.y-=o;`).join('')}${['right', 'left'].map((s, i) => `gLeg(${J(`${s}_hip`)},gPh${i ? '+.5' : ''},${['knee', 'foot', 'heel', 'toe'].map((k) => J(`${s}_${k}`)).join(',')});${busy.includes(s) ? '' : `gArm(${J(`${s}_shoulder`)},gPh${i ? '+.5' : ''},${J(`${s}_elbow`)},${J(`${s}_hand`)});`}`).join('')}}`;
+  }
+  const inner = each ? set : ''; if (each) set = '';
   const side = (s, shoe) => `r=mn(r,smin(limb(p,${J(`${s}_hip`)},${J(`${s}_knee`)},${r(0.082)},${r(0.055)}),limb(p,${J(`${s}_knee`)},${J(`${s}_foot`)},${r(0.053)},${r(0.043)}),.02),12.);r=mn(r,smin(cap(p,${J(`${s}_heel`)},${J(`${s}_toe`)},${r(0.046)}),length(p-${J(`${s}_foot`)})-${r(0.05)},.03),${shoe}.);
  r=mn(r,min(limb(p,${J(`${s}_shoulder`)},${J(`${s}_elbow`)},${r(0.054)},${r(0.042)}),limb(p,${J(`${s}_elbow`)},mix(${J(`${s}_elbow`)},${J(`${s}_hand`)},.84),${r(0.041)},${r(0.034)})),21.);r=mn(r,cap(p,mix(${J(`${s}_elbow`)},${J(`${s}_hand`)},.9),mix(${J(`${s}_elbow`)},${J(`${s}_hand`)},1.12),${r(0.036)}),22.);`;
   const hd = `vec3 e=p-${J('head')},h=vec3(dot(e,${J('hr')}),dot(e,${J('hu')}),dot(e,${J('face')}))/${F(big)};`, alien = thin < 1;
-  return { decl, set, src: `vec2 b${id}(vec3 p){p.y+=.004*sin(uT*1.3+${F(id)});vec2 r=vec2(9.,0.);
+  return { decl, set, src: `vec2 b${id}(vec3 p){${inner}p.y+=.004*sin(uT*1.3+${F(id)});vec2 r=vec2(9.,0.);
  float to=min(cap(p,mix(${J('chest')},${J('right_shoulder')},.55),mix(${J('hips')},${J('right_hip')},.7),${r(0.108)}),cap(p,mix(${J('chest')},${J('left_shoulder')},.55),mix(${J('hips')},${J('left_hip')},.7),${r(0.108)}));to=smin(to,cap(p,${J('right_shoulder')},${J('left_shoulder')},${r(0.066)}),.07);to=smin(to,cap(p,mix(${J('chest')},${J('hips')},.12),mix(${J('chest')},${J('hips')},.95),${r(0.112)}),.05);to=smin(to,cap(p,${J('right_hip')},${J('left_hip')},${r(0.098)}),.06);r=mn(r,to,11.);
  ${side('right', 18)}${side('left', 19)}
  ${hd}float d=smin(ell(h,vec3(.078,.115,.095))*${F(big)},cap(p,mix(${J('chest')},${J('head')},.1),mix(${J('chest')},${J('head')},.7),${r(0.046)}),.04);d=smin(d,(length(h-vec3(0,-.012,.098))-.011)*${F(big)},.02);r=mn(r,d,13.);
@@ -125,12 +134,13 @@ export function settleBodies(list, extent, kindOf, fixed, together) {
       return j;
     }); t.joints = real.map((j) => Object.fromEntries(Object.entries(j).map(([a, v]) => [a, round(v)])));
   }
+  for (const t of list) delete t.held;
   for (const t of list) { // what is held, worn or fixed to somebody goes where they go
     if (!t.on || typeof t.on !== 'string') continue; const who = named(list, t.on, t); if (!who || who.on) continue; if (!t.placed || String(t.placed) !== String(t.at)) t.rel = Array.isArray(t.at) ? n3(t.at, [0, 0, 0]) : [0, 0, 0]; t.spun ??= t.turn ?? 0;
-    const is = kindOf(who), alive = /^(person|being|astronaut)$/.test(is), j = alive ? (who.joints || solve({ body: standing(who) }))[0] : null, w = word(t.part).replace(/ /g, '_'), base = j ? j[w] || j[w.replace(/s$/, '')] || j[`right_${w}`] || j[w ? 'chest' : 'right_hand'] : [0, extent(who).h, 0], k = j ? scaleOf(who, is) : 1, b = extent(t);
-    t.at = outward(who, add(base, [0, 1, 2].map((i) => t.rel[i]), 1), k); if (j && !t.rel.some(Boolean)) t.at[1] -= b.h * (/hand|^$/.test(w) ? 0.5 : 0); t.at = t.at.map((x) => Math.round(x * 100) / 100); t.placed = [...t.at]; const own = Array.isArray(t.spun) ? t.spun : [Number(t.spun) || 0, 0, 0]; t.turn = [own[0] + (yawOf(who) * 180) / Math.PI, own[1] || 0, own[2] || 0]; if (who.move) t.move = who.move;
+    const is = kindOf(who), alive = /^(person|being|astronaut)$/.test(is), j = alive ? (who.joints || solve({ body: standing(who) }))[0] : null, w = word(t.part).replace(/ /g, '_'), hold = alive && (/left/.test(w) ? 'left' : !w || /hand|arm|wrist|finger/.test(w) ? 'right' : ''), base = j ? j[w] || j[w.replace(/s$/, '')] || j[`right_${w}`] || j[w ? 'chest' : 'right_hand'] : [0, extent(who).h, 0], k = j ? scaleOf(who, is) : 1, b = extent(t);
+    t.at = outward(who, add(base, [0, 1, 2].map((i) => t.rel[i]), 1), k); if (j && !t.rel.some(Boolean)) t.at[1] -= b.h * (/hand|^$/.test(w) ? 0.5 : 0); t.at = t.at.map((x) => Math.round(x * 100) / 100); t.placed = [...t.at]; const own = Array.isArray(t.spun) ? t.spun : [Number(t.spun) || 0, 0, 0]; t.turn = [own[0] + (yawOf(who) * 180) / Math.PI, own[1] || 0, own[2] || 0]; if (who.move) t.move = who.move; if (hold) (who.held ||= []).push(hold);
   }
 }
 // The ready-made poses, said the same way, for whoever holds something while standing in one of them.
 export function standing(t) { const p = word(t.pose); return /sit|seat/.test(p) ? { hips: [0, 0.52, 0], right_foot: [0.11, 0, 0.44], left_foot: [-0.11, 0, 0.44], right_hand: [0.13, 0.62, 0.3], left_hand: [-0.13, 0.62, 0.3] } : /raise|wave/.test(p) ? { left_hand: [-0.26, 1.5, 0.42] } : /carry/.test(p) ? { right_hand: [0.2, 1.08, 0.34], left_hand: [-0.2, 1.08, 0.34] } : {}; }
-export function asWritten(list) { return (Array.isArray(list) ? list : []).map((t) => { if (!t || typeof t !== 'object') return t; const { joints: j, rel, placed, spun, toward, whole, ...o } = t; if (toward) o.turn = Array.isArray(o.turn) ? [toward, o.turn[1], o.turn[2]] : toward; if (rel) { o.at = rel; o.turn = spun; } return o; }); } // the description without what the page worked out
+export function asWritten(list) { return (Array.isArray(list) ? list : []).map((t) => { if (!t || typeof t !== 'object') return t; const { joints: j, rel, placed, spun, toward, whole, held, ride, ...o } = t; if (toward) o.turn = Array.isArray(o.turn) ? [toward, o.turn[1], o.turn[2]] : toward; if (rel) { o.at = rel; o.turn = spun; } return o; }); } // the description without what the page worked out

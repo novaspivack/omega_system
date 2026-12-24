@@ -4,6 +4,13 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.8.0
+
+- People really walk. Their knees bend, their feet stay where they step, and their arms swing against their legs. They used to slide along in one fixed pose. The same goes for children, astronauts and aliens on two legs, and whoever is in a hurry runs.
+- A bag or a phone stays in the hand of whoever carries it while they walk, and a hand that holds something doesn't swing.
+- A crowd on foot moves too, in streams that go both ways, and nobody is in step with their neighbour.
+- Somebody with no room to walk stands still, instead of freezing in the middle of a step.
+
 ## 1.7.0
 
 - Hold an arrow key down and you gather speed, up to twice as fast. A short tap is still a small, exact move. This works for everything you can steer: robots, vehicles, aircraft, submarines and spaceships, and for going up and down too. Turning stays even, so you can aim.

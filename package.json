@@ -1,6 +1,6 @@
 {
   "name": "omega-system",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "description": "A conspiracy thriller played through a terminal, improvised live by Claude.",

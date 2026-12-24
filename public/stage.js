@@ -1,7 +1,7 @@
 // The picture and the words must agree. Before a place is drawn, this makes sure that
 // everyone its caption mentions is there, life-size, not hidden and large enough to see.
 // It also works out what the player has clicked on.
-import { frames, joints, outward, posed, scaleOf, settleBodies, turnTo } from './body.js';
+import { frames, joints, named, outward, posed, scaleOf, settleBodies, turnTo, upright } from './body.js';
 import { copies, eye, extent, floorAt, resolve, ROLES, now, within } from './build.js';
 import { mode } from './drive.js';
 import { aloft, sighted } from './air.js';
@@ -195,20 +195,21 @@ function build(f) {
 // someone who walks, they take steps and everything that stands still goes by; whoever walks gets somewhere.
 const WALKER = /^(person|astronaut|being|beast|crawler|strider)$/, PACE = /\b(walk(s|ing)?|follow(s|ing|ed)?|keep(s|ing)? (pace|up)|alongside|beside (you|the (robot|rover|machine))|match(es|ing)?|escort\w*|chas(es|ing)|hunt(s|ing)|run(s|ning)|trot\w*|march\w*|travell?(s|ing)? with)\b/i;
 function motion(f) {
-  delete f.auto; const go = Number(f.travel) || 0, how = mode(f), e = eye({ ...f, frame: null }), list = things(f).filter((t) => !t.roadside); for (const t of list) { delete t.slide; delete t.lane; delete t.stride; }
+  delete f.auto; const go = Number(f.travel) || 0, how = mode(f), e = eye({ ...f, frame: null }), list = things(f).filter((t) => !t.roadside); for (const t of list) { delete t.slide; delete t.lane; delete t.stride; delete t.ride; }
   const moving = go && !f.inside && !/^(none)?$/.test(word(f.ground)), alive = list.filter((t) => WALKER.test(resolve(t.shape)) && !t.scatter), said = PACE.test(`${f.caption || ''} ${(Array.isArray(f.osd) ? f.osd : []).join(' ')}`);
   const pace = moving ? alive.filter((t) => t.with !== false && (t.with || word(t.pose) === 'walk' || /walk|approach|cross/.test(word(t.move)) || said)) : [];
   if (go > 0 && go <= 12 && (how === 'ground' || how === 'swim') && !pace.length) { f.auto = { speed: Math.max(0.6, go) }; }
   for (const t of alive) {
     const is = resolve(t.shape), mv = word(t.move);
     if (moving && !f.auto) { if (pace.includes(t)) { t.stride = true; const y = Number(Array.isArray(t.turn) ? t.turn[0] : t.turn) || 0, off = ((((y - 180) % 360) + 540) % 360) - 180; t.turn = 180 + clamp(off, -22, 22); /* they face the way they are going */ if (/person|astronaut/.test(is)) t.pose = 'walk'; if (/walk|approach|cross|roam/.test(mv)) t.move = 'none'; } continue; }
-    if (mv === 'approach') { t.range = clamp(Number(t.range) || 12, 0.5, Math.max(0.5, extent(t).at[2] - e.at[2] - 2.8)); t.stride = true; if (/person|astronaut/.test(is)) t.pose = 'walk'; continue; }
+    if (mv === 'approach') { t.range = clamp(Number(t.range) || 12, 0.5, Math.max(0.5, extent(t).at[2] - e.at[2] - 2.8)); t.stride = true; if (/person|astronaut/.test(is)) t.pose = 'walk'; if (/person|astronaut|being/.test(is)) { const y = Number(Array.isArray(t.turn) ? t.turn[0] : t.turn) || 0, off = (((y % 360) + 540) % 360) - 180; if (Math.abs(off) > 30) t.turn = Array.isArray(t.turn) ? [Math.sign(off) * 20, 0, 0] : Math.sign(off) * 20; } continue; } // nobody comes closer walking backwards
     if (mv === 'cross') { t.move = 'walk'; t.turn = [e.at[0] > extent(t).at[0] ? 270 : 90, 0, 0]; }
-    if ((word(t.pose) !== 'walk' && word(t.move) !== 'walk') || (mv && !/^(walk|cross|none)$/.test(mv)) || t.repeat) continue;
-    const b = extent(t), turn = Number(Array.isArray(t.turn) ? t.turn[0] : t.turn) || 0, all = boxes(f, t).filter((o) => !o.t.scatter && o.h > 0.25 && o.w < 60 && !/window|city|dome|island/.test(o.is)), size = f.inside && (Array.isArray(f.inside.size) ? f.inside.size : [7, 3.2, 12]), big = Math.max(b.w, b.d) / 2;
-    const room = (deg) => { const a = (deg * Math.PI) / 180, d = [-Math.sin(a), -Math.cos(a)], most = Number(t.range) || (big > 1.5 ? 16 : 6); let m = 0; while (m < most) { const p = [b.at[0] + d[0] * (m + 0.25), b.at[2] + d[1] * (m + 0.25)]; if (Math.hypot(p[0] - e.at[0], p[1] - e.at[2]) < 2 + big || (size && (Math.abs(p[0]) > size[0] / 2 * 0.8 - big || p[1] < 0.5 || p[1] > size[2] - 0.6 - big)) || all.some((o) => Math.hypot(o.at[0] - p[0], o.at[2] - p[1]) < big + Math.max(o.w, o.d) / 2 + 0.1)) break; m += 0.25; } return m; };
+    if ((word(t.pose) !== 'walk' && word(t.move) !== 'walk') || (mv && !/^(walk|cross|none)$/.test(mv)) || (t.repeat && !/person|astronaut|being/.test(is))) continue;
+    const b = extent(t), turn = Number(Array.isArray(t.turn) ? t.turn[0] : t.turn) || 0, all = boxes(f, t).filter((o) => !o.t.scatter && !(typeof o.t.on === 'string' && named(list, o.t.on, o.t) === t) && o.h > 0.25 && o.w < 60 && !/window|city|dome|island/.test(o.is)), size = f.inside && (Array.isArray(f.inside.size) ? f.inside.size : [7, 3.2, 12]), big = Math.max(b.w, b.d) / 2;
+    const spots = t.repeat ? copies(t).slice(0, 60) : [b.at], walls = all.filter((o) => !t.repeat || o.w > 1.5 || o.d > 1.5 || Math.hypot(o.at[0] - e.at[0], o.at[2] - e.at[2]) < 12); // a crowd far away parts round small things
+    const roomAt = (deg, from) => { const a = (deg * Math.PI) / 180, d = [-Math.sin(a), -Math.cos(a)], most = Number(t.range) || (big > 1.5 ? 16 : 6); let m = 0; while (m < most) { const p = [from[0] + d[0] * (m + 0.25), from[2] + d[1] * (m + 0.25)]; if (Math.hypot(p[0] - e.at[0], p[1] - e.at[2]) < 2 + big || (size && (Math.abs(p[0]) > size[0] / 2 * 0.8 - big || p[1] < 0.5 || p[1] > size[2] - 0.6 - big)) || walls.some((o) => Math.hypot(o.at[0] - p[0], o.at[2] - p[1]) < big + Math.max(o.w, o.d) / 2 + 0.1)) break; m += 0.25; } return m; }, room = (deg) => Math.min(...spots.map((s) => roomAt(deg, s)));
     let best = turn, far = room(turn); if (far < 1.5) for (const k of [90, -90, 180, 45, -45]) { const m = room(turn + k); if (m > far + 0.4) { best = turn + k; far = m; } }
-    if (far < 0.75) { t.move = 'none'; if (/person|astronaut|being/.test(is)) t.pose = 'stand'; continue; }
+    if (far < 0.75) { t.move = 'none'; if (/person|astronaut|being/.test(is)) { t.pose = 'stand'; if (t.joints && upright(t.joints)) for (const j of t.joints) { const s = joints({ hips: j.hips }); for (const k of Object.keys(s)) if (/_(knee|foot|heel|toe)$/.test(k)) j[k] = s[k]; } } continue; } // no room to walk: they stand, not frozen in the middle of a step
     t.move = 'walk'; t.range = far; t.stride = true; if (best !== turn) t.turn = best; if (/person|astronaut/.test(is)) t.pose = 'walk';
   }
   if (moving || f.auto) {
@@ -224,6 +225,10 @@ function motion(f) {
     }
     const near = [...kin].map(extent).filter((b) => b.w && b.at[2] < 24 && b.w < 14), lane = [Math.max(-9, Math.min(e.at[0] - 1.1, ...near.map((b) => b.at[0] - b.w / 2 - 0.3))), Math.min(9, Math.max(e.at[0] + 1.1, ...near.map((b) => b.at[0] + b.w / 2 + 0.3)))]; for (const t of list) if (t.slide && t.scatter) t.lane = lane;
     if (!f.inside && !f.underwater && !/water|metal|tile|lava|asphalt|concrete|painted|none/.test(word(f.ground)) && list.length < 29 && !list.some((t) => t.scatter)) for (const [size, count, area] of [[0.4, 90, 46], [1.1, 26, 70]]) list.push({ shape: 'rock', name: 'rocks', size: [size * 1.3, size * 0.7, size], mat: /snow|ice/.test(word(f.ground)) ? 'ice' : /grass|mud/.test(word(f.ground)) ? 'rock' : word(f.ground) === 'sand' ? 'sand' : 'rock', color: /snow|ice/.test(word(f.ground)) ? '#9fb0bc' : f.groundColor || '#6e6350', at: [0, -size * 0.12, 14], scatter: { count, area }, roadside: true, ...(f.auto ? {} : { slide: true, lane }) });
+  }
+  for (const t of list) { // what somebody carries keeps to them, step by step
+    const who = typeof t.on === 'string' && named(list, t.on, t); if (!who || who.on || who.repeat || who.scatter || !/^(person|astronaut|being)$/.test(resolve(who.shape))) continue;
+    const goes = who.stride || /^(walk|approach|roam|circle|wander)$/.test(word(who.move)); if (/^(walk|approach|cross|roam|circle|wander|none)$/.test(word(t.move))) delete t.move; if (goes) { t.ride = Object.fromEntries(['shape', 'role', 'kind', 'size', 'at', 'turn', 'pose', 'body', 'joints', 'move', 'speed', 'range', 'stride'].filter((k) => who[k] !== undefined).map((k) => [k, who[k]])); delete t.slide; }
   }
   f.things = list;
 }

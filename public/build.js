@@ -3,7 +3,7 @@
 // numbers, colours and names from the tables below ever reach the shader source.
 
 import { airGLSL } from './air.js';
-import { figure, LOOKS, measure, posed, solve } from './body.js';
+import { figure, LOOKS, measure, posed, scaleOf, solve, upright } from './body.js';
 
 const F = (x) => { const s = String(Math.round((Number.isFinite(+x) ? +x : 0) * 1e4) / 1e4); const f = /[.e]/.test(s) ? s : `${s}.`; return f[0] === '-' ? `(${f})` : f; };
 const V = (a) => `vec3(${a.map(F).join(',')})`;
@@ -242,7 +242,7 @@ export function compose(feed, HEAD, PERSON) {
   for (const t of things.slice(0, 30)) {
     let shape = word(t.shape); shape = FREE.test(shape) || shape in SOLID || shape in KIT || shape === 'tube' ? shape : ALIAS[shape] || pick(KIT, shape, '') || pick(SOLID, shape, '') || ALIAS[Object.keys(ALIAS).find((k) => k.length > 2 && shape.includes(k))] || 'box';
     if (t.shape && KIT[shape]) t.kind ??= word(t.shape); if (KIT[shape]?.person) t.role ??= word(t.shape);
-    const at = vec(t.at, -400, 400, [0, 0, 8]), kit = KIT[shape], id = ++n; let box, expr, scale = 1, cy;
+    const at = vec(t.at, -400, 400, [0, 0, 8]), kit = KIT[shape], id = ++n; let box, expr, scale = 1, cy, grown = 1;
     if (shape === 'tube') {
       const to = vec(t.to, -400, 400, [at[0], at[1] + 2, at[2]]), r = num(Array.isArray(t.size) ? t.size[0] : t.size, 0.01, 60, 0.16) / 2, mid = at.map((x, i) => (x + to[i]) / 2), h = at.map((x, i) => (to[i] - x) / 2), len = Math.hypot(...h), sag = num(t.sag, 0, 30, 0);
       box = [2 * len + 2 * r, 2 * len + 2 * r + sag, 2 * len + 2 * r]; at.splice(0, 3, ...mid); cy = 0;
@@ -251,11 +251,11 @@ export function compose(feed, HEAD, PERSON) {
       box = typeof kit.box === 'function' ? kit.box(t) : kit.box; const want = posed(t) && kit.person !== undefined || posed(t) && shape === 'being' ? 0 : Array.isArray(t.size) ? Math.max(...t.size.map((x) => num(x, 0, 400, 0))) : num(t.size, 0.02, 400, 0); if (want > 0) scale = Math.max(want / Math.max(...box), 0.01);
       (kit.lib || []).forEach((l) => lib.add(l)); expr = kit.call(t);
       if (posed(t) && /^(person|astronaut|being)$/.test(shape)) { // the body the game master described
-        const kd = LOOKS[pick(BEINGS, t.kind, 'grey')] || LOOKS.grey, role = pick(ROLES, t.role, 'civilian'), wear = t.wear && typeof t.wear === 'object' ? t.wear : {}, g = figure(id, t, t.joints || solve(t), shape === 'being' ? { thin: kd[1], big: kd[2] } : { hat: shape === 'person' && (ROLES[role] === 1 || ROLES[role] === 5) && word(wear.hat) !== 'none', bald: shape === 'astronaut' || word(wear.hair) === 'none' }); scale = shape === 'being' ? kd[0] / 1.78 : role === 'child' ? 0.66 : 1; if (num(t.size, 0.05, 60, 0)) { const w = (num(t.size, 0.05, 60, 0) / (shape === 'being' ? kd[0] : role === 'child' ? 1.2 : 1.8)); scale *= w; box = box.map((x) => x * w); }
+        const kd = LOOKS[pick(BEINGS, t.kind, 'grey')] || LOOKS.grey, role = pick(ROLES, t.role, 'civilian'), wear = t.wear && typeof t.wear === 'object' ? t.wear : {}, own = t.joints || solve(t), step = tread(t, travel, sizeOf(t)), stirs = step?.able && (/gAm=(?!0\.;)/.test(step.at) || (t.scatter && /walk|cross|roam/.test(`${word(t.pose)} ${word(t.move)}`))), how = stirs ? { gait: t.repeat || t.scatter ? ' ' : `${step.at}gSt/=${F(sizeOf(t))};`, each: !!(t.repeat || t.scatter) } : {}, g = figure(id, t, own, shape === 'being' ? { thin: kd[1], big: kd[2], ...how } : { ...how, hat: shape === 'person' && (ROLES[role] === 1 || ROLES[role] === 5) && word(wear.hat) !== 'none', bald: shape === 'astronaut' || word(wear.hair) === 'none' }); scale = shape === 'being' ? kd[0] / 1.78 : role === 'child' ? 0.66 : 1; if (num(t.size, 0.05, 60, 0)) { const w = (num(t.size, 0.05, 60, 0) / (shape === 'being' ? kd[0] : role === 'child' ? 1.2 : 1.8)); scale *= w; box = box.map((x) => x * w); }
         fns.push(g.decl, g.src); if (g.set) setup.push(g.set); expr = shape === 'person' ? `b${id}(q)` : shape === 'being' ? `bb${id}(q)` : `ba${id}(q)`; box = box.map((x) => x / scale);
         if (shape === 'being') fns.push(`vec2 bb${id}(vec3 p){vec2 r=b${id}(p);return vec2(r.x,r.y>1.5&&r.y<2.5?2.:0.);}`); if (shape === 'astronaut') { const j = (t.joints || solve(t))[0], hp = V([-j.head[0], j.head[1] + 0.01, -j.head[2]]), fc = V([-j.face[0], j.face[1], -j.face[2]]), bk = V([-(j.chest[0] - j.face[0] * 0.2), j.chest[1] - 0.18, -(j.chest[2] - 0.22)]); fns.push(`vec2 ba${id}(vec3 p){vec2 r=vec2(b${id}(p).x-.045,0.);float h=length(p-${hp})-.175;if(h<r.x)r=vec2(h,dot(p-${hp},${fc})>.03?2.:0.);float b=box(p-${bk},vec3(.16,.24,.09))-.03;return b<r.x?vec2(b,1.):r;}`); }
       }
-      cy = (box[1] * scale) / 2; box = box.map((x) => x * scale);
+      cy = (box[1] * scale) / 2; box = box.map((x) => x * scale); grown = scale;
     } else if (FREE.test(shape)) { box = free(t, shape).box; const src = drawn(t, shape, id); fns.push(src); expr = `o${id}(q)`; cy = box[1] / 2 + (shape === 'path' ? free(t, shape).low : 0); slope = Math.min(slope, 0.85);
     } else {
       box = solidBox(t, shape);
@@ -263,7 +263,7 @@ export function compose(feed, HEAD, PERSON) {
     }
     if (word(t.move) === 'pass') { const zs = t.repeat && typeof t.repeat === 'object' ? Math.abs(num(Array.isArray(t.repeat.step) ? t.repeat.step[2] : t.repeat.step, -200, 200, 0)) : 0; t.slide = 0; t.passBy = [num(t.speed, 0, 80, travel || 12), zs > 0.5 ? zs : num(t.range, 2, 400, 120)]; }
     const [yaw, pitch, roll] = (Array.isArray(t.turn) ? vec(t.turn, -720, 720, [0, 0, 0]) : [num(t.turn, -720, 720, 0), 0, 0]).map((d) => (d * Math.PI) / 180);
-    const slip = t.slide === 'far' ? `p.z+=${F(at[2] * 0.6)}*(1.-exp(-uW/${F(Math.max(at[2] * 5, 1))}));` : t.slide ? 'p.z+=uW;' : ''; let R = Math.hypot(...box) / 2, bound = R; const c = [at[0], at[1] + cy, at[2]], mv = word(t.move), sp = num(t.speed, 0, 20, 1), lines = [`vec3 q=p-${V(c)};`];
+    const size = LEGS.test(shape) ? sizeOf(t) : 1, legs = tread(t, travel, size), many = !!(t.repeat || t.scatter); let slip = t.slide === 'far' ? `p.z+=${F(at[2] * 0.6)}*(1.-exp(-uW/${F(Math.max(at[2] * 5, 1))}));` : t.slide ? 'p.z+=uW;' : ''; if (legs && !t.scatter) slip += legs.go + (legs.spin && !many ? `p.xz=vec2(${F(at[0])},${F(at[2])})+rot(${legs.spin})*(p.xz-vec2(${F(at[0])},${F(at[2])}));` : ''); else if (t.ride) slip += along(t, travel); let R = Math.hypot(...box) / 2, bound = R; const c = [at[0], at[1] + cy, at[2]], mv = t.ride || (legs && /^(walk|approach|roam|circle|wander|cross)$/.test(word(t.move))) ? '' : word(t.move), sp = num(t.speed, 0, 20, 1), lines = [`vec3 q=p-${V(c)};`]; if (legs && !legs.at.includes('gAm=0.')) bound += 0.25 * size; if (legs) lines.unshift(`${t.scatter ? 'gAm=0.;' : legs.at}gSt/=${F(grown)};`); if (legs && t.repeat) lines.push('vec3 qo=q;');
     const amp = Math.min(R * 0.12, 0.6);
     if (mv === 'bob' || mv === 'hover') { lines.push(`q.y-=${F(amp)}*sin(uT*${F(0.7 * sp)}+${F(id)});`); bound += amp; } else if (mv === 'sway' || mv === 'drift') { lines.push(`q.xy-=${F(amp)}*vec2(sin(uT*${F(0.31 * sp)}+${F(id)}),.4*sin(uT*${F(0.43 * sp)}));`); bound += amp * 1.1; } else if (mv === 'roam' || mv === 'circle' || mv === 'wander') { const d = num(t.range, 0.5, 200, 8), w = 0.09 * sp * Math.min(1, 8 / d); lines.push(`{float a=uT*${F(w)}+${F(id * 1.7)};q.xz-=${F(d)}*vec2(cos(a),sin(a));q.xz=vec2(-sin(a)*q.z*0.+q.x*cos(a)+q.z*sin(a),q.x*sin(a)-q.z*cos(a));}`); bound += d; } else if (mv === 'cross' || mv === 'fly' || mv === 'approach') { const d = num(t.range, 0.5, 200, 12); lines.push(mv === 'approach' ? `q.z+=${F(d)}*(1.-exp(-max(uT-11.,0.)*${F(0.12 * sp)}));` : `q.x-=${F(d)}*sin(uT*${F(0.12 * sp)});`); bound += d; }
     if (t.passBy) { lines.push(`q.z+=mod(uT*${F(t.passBy[0])},${F(t.passBy[1])});`); bound += t.passBy[1]; }
@@ -271,9 +271,9 @@ export function compose(feed, HEAD, PERSON) {
     if (yaw) pre.push(`q.xz=rot(${F(-yaw)})*q.xz;`); if (pitch) pre.push(`q.yz=rot(${F(pitch)})*q.yz;`); if (roll) pre.push(`q.xy=rot(${F(roll)})*q.xy;`); if (mv === 'walk') { const g = gait(t); bound += g.range; pre.push(`{float a=mod(max(uT-11.,0.)*${F(g.speed / g.range)}+${F(g.h)},2.);q.z+=(a<1.?a:2.-a)*${F(g.range)};q.xz=rot(3.14159*(smoothstep(${F(-g.h)},${F(g.h)},a)+smoothstep(${F(1 - g.h)},${F(1 + g.h)},a)+smoothstep(${F(2 - g.h)},${F(2 + g.h)},a)-1.))*q.xz;}`); } if (mv === 'spin') pre.push(`q.xz=rot(uT*${F(0.35 * sp)})*q.xz;`);
     const rep = t.repeat && typeof t.repeat === 'object' && !Array.isArray(t.repeat) ? t.repeat : null, sc = t.scatter && typeof t.scatter === 'object' ? t.scatter : Number.isFinite(+t.scatter) && t.scatter ? { count: t.scatter } : null; let edge = '', endless = '', wide = 0;
     if (sc) {
-      const cnt = Math.round(num(sc.count ?? sc.n, 2, 400, 12)), side = Math.max(1, Math.round((Math.sqrt(cnt) - 1) / 2)), area = num(sc.area ?? sc.radius, R * 2, 800, Math.max(R * 2.6 * (side * 2 + 1), 20)), cell = Math.max(area / (side * 2 + 1), R * 2.3), j = Math.max(cell / 2 - R * 1.15, 0) * 0.85;
-      const lane = t.slide && Array.isArray(t.lane) ? t.lane : null; if (lane) endless = `max(abs(p.x-${F(c[0])})-${F(cell * (side + 0.5) + R)},abs(p.y-${F(c[1])})-${F(R * 1.3)})`; lines.push(`vec2 ce=${lane ? `vec2(clamp(floor(q.x/${F(cell)}+.5),${F(-side)},${F(side)}),clamp(floor(q.z/${F(cell)}+.5),floor((uW-${F(c[2] + 14)})/${F(cell)}),floor((uW+${F(100 - c[2])})/${F(cell)})))` : `clamp(floor(q.xz/${F(cell)}+.5),${F(-side)},${F(side)})`};q.xz-=ce*${F(cell)};float eb=${F(cell / 2)}-max(abs(q.x),abs(q.z));float hs=h2(ce+${F(id * 7.3)});${lane ? `{float x=ce.x*${F(cell)}+${F(at[0])}+(hs-.5)*${F(2 * j)};if(x>${F(lane[0] - R * 0.8)}&&x<${F(lane[1] + R * 0.8)})q.y+=999.;}` : `if(length(ce*${F(cell)}+${`vec2(${F(at[0])},${F(at[2])})`})<${F(Math.min(R * 0.8 + 2.5, 14))})q.y+=999.;`}q.xz-=(vec2(hs,h2(ce*1.7+${F(id)}))-.5)*${F(2 * j)};q.xz=rot(hs*6.3)*q.xz;gK=.55+.6*fract(hs*17.);q.y+=${F(cy)};q/=gK;q.y-=${F(cy)};`);
-      edge = `if(eb>0.)d.x=min(d.x,eb+${F(cell * 0.12)});`; bound += cell * side * 1.5 + j; slope = Math.min(slope, 0.85);
+      const cnt = Math.round(num(sc.count ?? sc.n, 2, 400, 12)), side = Math.max(1, Math.round((Math.sqrt(cnt) - 1) / 2)), area = num(sc.area ?? sc.radius, R * 2, 800, Math.max(R * 2.6 * (side * 2 + 1), 20)), cell = Math.max(area / (side * 2 + 1), R * 2.3), j = Math.max(cell / 2 - R * 1.15, 0) * 0.85, own = legs && legs.able && (word(t.pose) === 'walk' || /^(walk|cross|roam|wander|circle)$/.test(word(t.move))) ? Math.max(2, Math.min(cell * 1.5, 6)) : 0, tour = own > 0, pace = gait({ ...t, range: own }), count = Math.max(1, Math.round(own / (0.62 * size)));
+      const lane = t.slide && Array.isArray(t.lane) ? t.lane : null; if (lane) endless = `max(abs(p.x-${F(c[0])})-${F(cell * (side + 0.5) + R)},abs(p.y-${F(c[1])})-${F(R * 1.3)})`; if (tour) lines.push(`${yaw && !lane ? `q.xz=rot(${F(-yaw)})*q.xz;` : ''}float ta=mod(max(uT-11.,0.)*${F(pace.speed / own)}+2.*h2(vec2(clamp(floor(q.x/${F(cell)}+.5),${F(-side)},${F(side)}),${F(id * 3.1)})),2.);q.z+=((ta<1.?ta:2.-ta)-.5)*${F(own)};`); /* a crowd on foot goes in streams, one way and the other */ lines.push(`vec2 ce=${lane ? `vec2(clamp(floor(q.x/${F(cell)}+.5),${F(-side)},${F(side)}),clamp(floor(q.z/${F(cell)}+.5),floor((uW-${F(c[2] + 14)})/${F(cell)}),floor((uW+${F(100 - c[2])})/${F(cell)})))` : `clamp(floor(q.xz/${F(cell)}+.5),${F(-side)},${F(side)})`};q.xz-=ce*${F(cell)};float eb=${F(cell / 2)}-max(abs(q.x),abs(q.z));float hs=h2(ce+${F(id * 7.3)});${lane ? `{float x=ce.x*${F(cell)}+${F(at[0])}+(hs-.5)*${F(2 * j)};if(x>${F(lane[0] - R * 0.8)}&&x<${F(lane[1] + R * 0.8)})q.y+=999.;}` : `if(length(${tour && yaw ? `rot(${F(yaw)})*` : ''}(ce*${F(cell)})+${`vec2(${F(at[0])},${F(at[2])})`})<${F(Math.min(R * 0.8 + 2.5, 14) + own / 2)})q.y+=999.;`}q.xz-=(vec2(hs,h2(ce*1.7+${F(id)}))-.5)*${F(2 * (tour ? Math.max(j, cell / 2 - 0.6 * size, 0) : j))};${tour ? '' : 'q.xz=rot(hs*6.3)*q.xz;'}${tour ? `{q.xz=rot(gTurn(ta,${F(Math.min(0.3 / own, 0.3))}))*q.xz;gPh=ta*${F(count / 2)}+hs;gSt=${F(own / count / grown)};gAm=1.;gRn=0.;}` : ''}gK=${legs ? '.93+.14*fract(hs*17.)' : '.55+.6*fract(hs*17.)'};q.y+=${F(cy)};q/=gK;q.y-=${F(cy)};`);
+      edge = `if(eb>0.)d.x=min(d.x,eb+${F(cell * 0.12)});`; bound += cell * side * 1.5 + j + own / 2; if (tour && yaw) pre.shift(); /* the streams are turned already */ slope = Math.min(slope, 0.85);
     } else if (rep) {
       const cn = Array.isArray(rep.count ?? rep.n) ? vec(rep.count ?? rep.n, 1, 60, [1, 1, 1]).map(Math.round) : null, st = Array.isArray(rep.step) ? vec(rep.step, -200, 200, [0, 0, 0]) : [0, 0, num(rep.step, -200, 200, box[2] * 1.6)], k = Math.round(num(rep.count ?? rep.n, 1, 60, 5));
       const axes = [0, 1, 2].filter((i) => Math.abs(st[i]) > 0.01); const diag = !cn && axes.length > 1;
@@ -282,6 +282,7 @@ export function compose(feed, HEAD, PERSON) {
       if (diag) { const L2 = st.reduce((a, x) => a + x * x, 0); lines.push(`q-=${V(st)}*clamp(floor(dot(q,${V(st)})/${F(L2)}+.5)${near},0.,${F(k - 1)});`); bound += Math.sqrt(L2) * k; } else for (const i of axes) { const m = cn ? cn[i] : k, s = Math.abs(st[i]); lines.push(`q.${'xyz'[i]}-=${F(st[i])}*clamp(floor(q.${'xyz'[i]}/${F(st[i])}+.5)${near},0.,${F(m - 1)});`); bound += s * m; }
       slope = Math.min(slope, 0.85);
     }
+    if (legs && rep && !sc) { lines.push('qo-=q;gPh+=fract(dot(qo,vec3(.37,.71,.53))*1.7);'); if (legs.spin) pre.push(`q.xz=rot(${legs.spin})*q.xz;`); }
     const tw = num(t.twist, -3, 3, 0), wp = num(t.warp, 0, 1, 0); if (tw) { pre.push(`q.xz=rot(q.y*${F(tw / Math.max(box[1], 0.5))}*3.)*q.xz;`); }
     if (kit) { if (scale !== 1) pre.push(`q/=${F(scale)};`); pre.push(`q.y+=${F(cy / scale)};`); }
     const mul = (tw ? 0.6 : 1) * (wp ? 0.7 : 1); const disp = wp ? `d.x+=${F(wp * Math.min(...box) * 0.35 / scale)}*(n3(q*${F((2.2 / Math.max(Math.min(...box), 0.05)) * scale)}+${F(id)})-.5);` : '';
@@ -435,10 +436,29 @@ void main(){gYaw=clamp(uM.x*.7,-.7,.7);${setup.join('')}gDi=fract(52.98292*fract
 // Where the camera stands. Kept out of the shader so the view can glide while a robot drives.
 // Time and distance covered in the picture on the screen. Things that walk or go by are found where they are now.
 export const now = { t: 0, s: 0 };
+// Whoever has legs like ours takes real steps. How they go (to and fro, towards us, round in a circle, or beside a camera that
+// moves), as shader text: "at" sets the steps, "go" brings a point back to where they were put, "spin" is their turning round.
+const LEGS = /^(person|astronaut|being)$/;
+export function tread(t, travel = 0, size = 1) {
+  const is = resolve(t.shape); if (!LEGS.test(is)) return null; const mv = word(t.move), g = gait(t), T = 'max(uT-11.,0.)', at = vec(t.at, -400, 400, [0, 0, 8]), y = (num(Array.isArray(t.turn) ? t.turn[0] : t.turn, -720, 720, 0) * Math.PI) / 180, able = posed(t) ? upright(t.joints || solve(t)) : !/sit|seat|down|lie|lying|raise|wave|carry|glass/.test(word(t.pose));
+  const off = `gAm=0.;`, long = (v) => Math.min(0.32 * size + 0.3 * v, 1.5 * size), steps = (ds, v, st, am = '1.') => (able ? `gPh=${ds}*${F(0.5 / st)}+${F(Math.abs(at[0] * 0.37 + at[2] * 0.73) % 1)};gSt=${F(st)};gAm=${am};gRn=${F(Math.max(0, Math.min(1, (v / Math.sqrt(size) - 1.9) / 0.8)))};` : off);
+  if (mv === 'walk') { const n = Math.max(1, Math.round(g.range / long(g.speed))), a = `mod(${T}*${F(g.speed / g.range)}+${F(g.h)},2.)`; return { at: steps(`${a}*${F(g.range)}`, g.speed, g.range / n), go: `{float a=${a};p.xz-=vec2(${F(-Math.sin(y) * WAY)},${F(-Math.cos(y))})*(a<1.?a:2.-a)*${F(g.range)};}`, spin: `gTurn(${a},${F(g.h)})`, able }; }
+  if (mv === 'approach') { const d = num(t.range, 0.5, 200, 12); return { at: steps(`min(${T}*${F(g.speed)},${F(d)})`, g.speed, long(g.speed), `1.-smoothstep(${F(d - 0.35)},${F(d)},${T}*${F(g.speed)})`), go: `p.z+=min(${T}*${F(g.speed)},${F(d)});`, able }; }
+  if (/^(roam|circle|wander)$/.test(mv)) { const d = num(t.range, 0.5, 200, 8), a = `(uT*${F(g.speed / d)}+${F(Math.abs(at[0] + at[2] * 1.7) % 6.28)})`; return { at: steps(`uT*${F(g.speed)}`, g.speed, long(g.speed)), go: `{float a=${a};p.xz-=${F(d)}*vec2(cos(a),sin(a));vec2 u=p.xz-${`vec2(${F(at[0])},${F(at[2])})`};p.xz=${`vec2(${F(at[0])},${F(at[2])})`}+vec2(-u.x*cos(a)-u.y*sin(a),u.x*sin(a)-u.y*cos(a));}`, reach: d, able }; }
+  return { at: t.stride && travel ? steps('uW', Math.abs(travel), long(Math.abs(travel))) : off, go: '', able };
+}
+const sizeOf = (t) => { const is = resolve(t.shape); return is === 'being' ? extent({ ...t, body: undefined, move: undefined, ride: undefined }).h / 1.78 : scaleOf(t, is); };
+// What somebody carries goes with them, turns with them and dips with every step.
+function along(t, travel) {
+  const o = t.ride, k = sizeOf(o), g = tread(o, travel, k); if (!g) return ''; const at = vec(o.at, -400, 400, [0, 0, 8]), m = `vec2(${F(at[0])},${F(at[2])})`, is = resolve(o.shape), low = posed(o) ? (o.joints || solve(o))[0].hips[1] - 0.94 : 0;
+  return `${g.at}${g.go}${g.spin ? `p.xz=${m}+rot(${g.spin})*(p.xz-${m});` : ''}${g.able ? `if(gAm>.001)p.y+=${F(k)}*(gDip(${posed(o) ? '.85' : is === 'being' ? '.6' : '.8'},gSt/${F(k)})${low ? `+${F(low)}` : ''});` : ''}`;
+}
 export function gait(t) { const range = num(t.range, 0.5, 200, 5), speed = num(t.speed, 0.15, 12, { person: 0.95, astronaut: 0.7, being: 0.75, beast: 1.1, crawler: 1.5, strider: 1.7 }[resolve(t.shape)] || 1); return { range, speed, h: Math.min(0.35 / range, 0.4) }; }
 export function shift(t) { // how far a thing has moved from the place it was put: [x, z]
+  if (t.ride) return shift(t.ride);
   if (t.slide && !(t.scatter && t.lane)) return [0, t.slide === 'far' ? -num(t.at?.[2], 0, 400, 0) * 0.6 * (1 - Math.exp(-now.s / Math.max(num(t.at?.[2], 0, 400, 0) * 5, 1))) : -now.s];
   if (word(t.move) === 'walk') { const g = gait(t), a = (Math.max(now.t - 11, 0) * g.speed / g.range + g.h) % 2, d = (a < 1 ? a : 2 - a) * g.range, y = (num(Array.isArray(t.turn) ? t.turn[0] : t.turn, -720, 720, 0) * Math.PI) / 180; return [-Math.sin(y) * d * WAY, -Math.cos(y) * d]; }
+  if (word(t.move) === 'approach' && LEGS.test(resolve(t.shape))) return [0, -Math.min(Math.max(now.t - 11, 0) * gait(t).speed, num(t.range, 0.5, 200, 12))];
   if (word(t.move) === 'approach') return [0, -num(t.range, 0.5, 200, 12) * (1 - Math.exp(-Math.max(now.t - 11, 0) * 0.12 * num(t.speed, 0, 20, 1)))];
   return [0, 0];
 }
@@ -508,7 +528,7 @@ export function floorAt(f, p, most, skip) {
   for (const b of footprints(f)) { if (b.of === skip || b.alive || !b.high) continue; const [x, z] = within(b, p); if (Math.abs(x) > b.w / 2 + 0.1 || Math.abs(z) > b.d / 2 + 0.1) continue; const t = topAt(b, p); if (t <= most && (y === null || t > y)) y = t; } return y;
 }
 export function footprints(f) {
-  const key = Array.isArray(f.things) ? f.things : null; if (!key) return []; const live = key.some((t) => t && (t.slide || /^(walk|approach)$/.test(word(t.move)))); if (!live && plans.has(key) && plans.get(key).n === key.length) return plans.get(key).list;
+  const key = Array.isArray(f.things) ? f.things : null; if (!key) return []; const live = key.some((t) => t && (t.slide || t.ride || /^(walk|approach)$/.test(word(t.move)))); if (!live && plans.has(key) && plans.get(key).n === key.length) return plans.get(key).list;
   const list = []; for (const t of key) {
     if (!t || typeof t !== 'object' || t.cut) continue; const w = word(t.shape); if (/beam|laser|^ray$|lightning|tube$|pipe|cable|rail|window|traffic|convoy|firefl|motes|wisps|swarm|flock|city$|^city|skyline|island|waterfall/.test(w) || /roam|circle|cross|fly/.test(word(t.move)) || t.scatter) continue; const off = shift(t);
     const k = KIT[w] ? w : KIT[ALIAS[w]] ? ALIAS[w] : '', kit = KIT[k], at = vec(t.at, -400, 400, [0, 0, 8]).map((x, i) => x + (i === 0 ? off[0] : i === 2 ? off[1] : 0)); let b;
