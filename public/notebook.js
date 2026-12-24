@@ -2,6 +2,7 @@
 // files, things, clues and a timeline, all of it reopenable. It has its own AI,
 // which is given only what the player has found, so it can reason but never spoil.
 import { shelf, search as grep, story, pick, read, watched } from './archive.js';
+import { join } from './body.js';
 
 export const blankBook = () => ({ files: [], people: [], items: [], log: [], asks: [], notes: '', fresh: 0 });
 const cut = (v, n) => String(v ?? '').slice(0, n);
@@ -167,7 +168,7 @@ export function createNotebook({ root, el, getGame, submit, openData, sketch, as
     const g = getGame(), b = book();
     if (o.to === 'clue') return g.evidence.some((e) => e.id === o.id) && (() => go(`clue:${o.id}`)); if (o.to === 'person') return b.people.some((p) => same(p.name, o.id)) && (() => go(`person:${b.people.find((p) => same(p.name, o.id)).name}`)); if (o.to === 'thing') return b.items.some((i) => same(i.name, o.id)) && (() => go(`thing:${o.id}`));
     if (o.kind !== 'camera') return () => { openData(o.kind, o.data, o.title); close(); };
-    let d = o.data; if (!d) { const p = (g.atlas || []).find((x) => same(x.name, o.place)); if (!p) return null; try { const { add, ...up } = o.up; d = { ...JSON.parse(p.feed), ...up }; if (Array.isArray(add)) d.things = [...(d.things || []), ...add].slice(-30); } catch { return null; } }
+    let d = o.data; if (!d) { const p = (g.atlas || []).find((x) => same(x.name, o.place)); if (!p) return null; try { const { add, ...up } = o.up; d = { ...JSON.parse(p.feed), ...up }; if (Array.isArray(add)) d.things = join(d.things, add); } catch { return null; } }
     return () => { openData('camera', { ...d, recorded: true }, o.title); close(); };
   }
   function placeCard(p) {

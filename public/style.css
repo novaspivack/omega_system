@@ -110,7 +110,7 @@ dialog{background:#171c18;color:var(--ink);border:1px solid #4a5249;border-radiu
 
 .osd.bl[data-wait]:not([data-wait=""])::before{content:attr(data-wait);display:block}
 
-.pad{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pad button{min-width:44px;min-height:40px;touch-action:none;user-select:none;-webkit-user-select:none;border-color:#4a5249;font-size:14px}.pad .act button{touch-action:auto;border-color:var(--amb);color:var(--amb)}.pad .dim{font-size:13px;opacity:.8}
+.pad{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pad button{min-width:44px;min-height:40px;touch-action:none;user-select:none;-webkit-user-select:none;border-color:#4a5249;font-size:14px}.pad .act button{touch-action:auto;border-color:var(--amb);color:var(--amb)}.act button:hover:not(:disabled){color:var(--bg)}.pad .dim{font-size:13px;opacity:.8}
 .screen.drive{cursor:crosshair}.screen.drive:focus-visible,.screen.drive:focus{outline:2px solid var(--amb);outline-offset:-2px}
 
 @media(max-width:900px){#book{inset:0;border:0}#book>header{padding:9px 12px;gap:9px}#book h2{font-size:17px}.nb-main{grid-template-columns:minmax(0,1fr)}.nb-ask{display:none;border:0}.nb-tabs .only-small{display:block}#book[data-tab=ask] .nb-ask{display:flex}#book[data-tab=ask] .nb-body{display:none}.nb-body{padding:14px 13px 40px}.nb-grid{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}.nb-board{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 16px;padding:18px 10px}#book input,#book textarea{font-size:16px}#btn-know{display:none}#talk{padding:6px 10px;font-size:13px}#talk-role{display:none}#talk button{padding:4px 8px;min-height:36px}#talk-act{gap:5px}}

@@ -66,6 +66,8 @@ const LIB = {
   suit: `vec2 suit(vec3 p,float pose){vec2 r=vec2(person(p,9.,pose).x-.045,0.);if(pose>3.5&&pose<4.5)p=vec3(p.x,p.z+.85,.14-p.y);if(pose>4.5)p.y+=.4;float h=length(p-vec3(0,1.68,0))-.175;if(h<r.x)r=vec2(h,p.z<-.02&&p.y>1.58?2.:0.);float b=box(p-vec3(0,1.25,.25),vec3(.17,.27,.09))-.03;return b<r.x?vec2(b,1.):r;}`,
   column: `float column(vec3 q,vec3 b){float a=atan(q.z,q.x);float r=b.x*.8*(1.-.06*abs(sin(a*8.)));float d=max((length(q.xz)-r)*.9,abs(q.y)-b.y);return min(d,box(vec3(q.x,abs(q.y)-b.y*.95,q.z),vec3(b.x,b.y*.05,b.x)));}`,
   stairs: `float stairs(vec3 q,vec3 b){float n=max(3.,floor(b.y*2./.18)),s=2.*b.z/n;float i=clamp(floor((q.z+b.z)/s),0.,n-1.);float h=(i+1.)/n*2.*b.y-b.y;return max(max(q.y-h,-q.y-b.y),max(abs(q.x)-b.x,abs(q.z)-b.z))*.6;}`,
+  ramp: `float ramp(vec3 q,vec3 b){return max(max(q.y-q.z*b.y/b.z,-q.y-b.y),max(abs(q.x)-b.x,abs(q.z)-b.z))*.7;}`,
+  ladder: `float ladder(vec3 q,vec3 b){float d=max(length(vec2(abs(q.x)-b.x,q.z))-.03,abs(q.y)-b.y),y=mod(q.y+.15,.3)-.15;return min(d,max(max(length(vec2(y,q.z))-.02,abs(q.x)-b.x),abs(q.y)-b.y));}`,
   arch: `float arch(vec3 q,vec3 b){float w=b.x*.7,y=q.y-(b.y*.86-w);float o=y>0.?length(vec2(q.x,y))-w:abs(q.x)-w;return max(box(q,b),-o);}`,
   crystal: `float crystal(vec3 q,vec3 b){vec3 a=abs(q);float s=clamp(1.-max(q.y-b.y*.3,0.)/(b.y*.7),0.,1.);return max(max(a.x*.866+a.z*.5,a.z)-min(b.x,b.z)*s,a.y-b.y)*.7;}`,
 };
@@ -115,6 +117,8 @@ const SOLID = {
   frame: (b) => D1(`max(box(q,${V(b)}),-box(q,${V([b[0] * 0.86, b[1] - b[0] * 0.14, b[2] * 2])}))`),
   column: (b) => [D1(`column(q,${V(b)})`), 'column'],
   stairs: (b) => [D1(`stairs(q,${V(b)})`), 'stairs'],
+  ramp: (b) => [D1(`ramp(q,${V(b)})`), 'ramp'],
+  ladder: (b) => [D1(`ladder(q,${V(b)})`), 'ladder'],
   crystal: (b) => [D1(`crystal(q,${V(b)})`), 'crystal'],
   rock: (b) => D1(`(ell(q,${V(b.map((x) => x * 0.86))})+${F(Math.min(...b))}*(.5*(n3(q*${F(1.7 / Math.min(...b))}+${F(b[0])})-.5)+.16*(n3(q*${F(5 / Math.min(...b))})-.5)))*.62`),
 };
@@ -181,7 +185,7 @@ const KIT = {
   whale: { box: [5, 3, 11.8], call: () => 'whale(q)', lib: ['whale'], mat: 'skin', color: '4b545a', heat: 0.5 },
 };
 const ALIAS = {
-  nordic: 'being', hybrid: 'being', mantis: 'being', insectoid: 'being', reptilian: 'being', occupant: 'being', ghost: 'being', chimera: 'beast', dinosaur: 'beast', triceratops: 'beast', stegosaurus: 'beast', reptile: 'beast', lizard: 'beast', cockroach: 'crawler', roach: 'crawler', sphinx: 'beast', cat: 'beast', wolf: 'beast', bird: 'ray', couch: 'bed', cot: 'bed', stool: 'chair', counter: 'table', altar: 'table', monitor: 'console', stairway: 'stairs',
+  nordic: 'being', hybrid: 'being', mantis: 'being', insectoid: 'being', reptilian: 'being', occupant: 'being', ghost: 'being', chimera: 'beast', dinosaur: 'beast', triceratops: 'beast', stegosaurus: 'beast', reptile: 'beast', lizard: 'beast', cockroach: 'crawler', roach: 'crawler', sphinx: 'beast', cat: 'beast', wolf: 'beast', bird: 'ray', couch: 'bed', cot: 'bed', stool: 'chair', counter: 'table', altar: 'table', monitor: 'console', stairway: 'stairs', staircase: 'stairs', slope: 'ramp', incline: 'ramp', gangway: 'ramp',
   bug: 'crawler', insect: 'crawler', spider: 'crawler', beetle: 'crawler', centipede: 'crawler', scorpion: 'crawler', ant: 'crawler', bugs: 'swarm', insects: 'swarm', larvae: 'swarm', geometry: 'unfolder', fractal: 'unfolder', hyperobject: 'unfolder',
   flora: 'plant', fern: 'plant', palm: 'plant', mushroom: 'plant', fungus: 'plant', coral: 'plant', flower: 'plant', reeds: 'plant', reed: 'plant', manta: 'ray', flyer: 'ray', glider: 'ray', walker: 'strider', giant: 'strider', worm: 'serpent', snake: 'serpent', eel: 'serpent', birds: 'flock', skyline: 'city', town: 'city', floatingisland: 'island', waterfall: 'box',
   sphere: 'ball', egg: 'ball', pod: 'ball', orb: 'ball', globe: 'ball', blob: 'ball', ellipsoid: 'ball', cube: 'box', crate: 'box', wall: 'box', slab: 'box', panel: 'box', monolith: 'box', building: 'box', platform: 'box', plate: 'box', girder: 'box', block: 'box', sign: 'box', screen: 'box', container: 'box', disc: 'cylinder', disk: 'cylinder', barrel: 'cylinder', drum: 'cylinder', pillar: 'column', spire: 'cone', spike: 'cone', torus: 'ring', gate: 'arch', stargate: 'portal', gateway: 'portal', wormhole: 'portal', rift: 'portal', carrier: 'mothership', flagship: 'mothership', manipulator: 'arm', boulder: 'rock', asteroid: 'rock', iceberg: 'rock', debris: 'rock', wreck: 'rock', steps: 'stairs', skeleton: 'ribs', bones: 'ribs', human: 'person', guard: 'person', soldier: 'person', scientist: 'person', worker: 'person', figure: 'person', crew: 'person', diver: 'astronaut', spacesuit: 'astronaut', alien: 'being', grey: 'being', entity: 'being', mantid: 'being', ufo: 'craft', saucer: 'craft', ship: 'craft', jet: 'plane', aircraft: 'plane', b52: 'plane', b2: 'bomber', stealth: 'bomber', spyplane: 'bomber', sub: 'submarine', chopper: 'helicopter', spacecraft: 'satellite', station: 'satellite', antenna: 'dish', radar: 'dish', mast: 'tower', pylon: 'tower', desk: 'table', bench: 'table', bunk: 'bed', gurney: 'bed', seat: 'chair', throne: 'chair', terminal: 'console', computer: 'console', controls: 'console', robot: 'rover', plant: 'tree', kelp: 'tentacle', vine: 'tentacle', stalk: 'tentacle', worm: 'tentacle', jellyfish: 'jelly', animal: 'beast', creature: 'beast', cow: 'beast', horse: 'beast', dog: 'beast', spider: 'beast', fish: 'whale', shark: 'whale', leviathan: 'whale', cable: 'tube', pipe: 'tube', rope: 'tube', bus: 'truck', van: 'truck', jeep: 'car', vehicle: 'car', missile: 'rocket', airlock: 'hatch', opening: 'window', hole: 'window',
@@ -316,7 +320,7 @@ export function compose(feed, HEAD, PERSON) {
   const top = color(sky.top, under ? [0.02, 0.1, 0.13] : [0.012, 0.016, 0.03]), low = color(sky.low ?? sky.horizon, under ? [0.004, 0.03, 0.04] : top.map((x) => x * 2 + 0.01));
   const sunO = sky.sun && typeof sky.sun === 'object' ? sky.sun : {}, dir = (a, d) => { const [z, e] = vec(a, -360, 360, d).map((x) => (x * Math.PI) / 180); return [Math.sin(z) * Math.cos(e), Math.sin(e), Math.cos(z) * Math.cos(e)]; };
   const sunD = dir(sunO.at || lightObj.at, [-50, 35]), sunC = color(sunO.color ?? lightObj.color, [1, 0.95, 0.86]), bright = top.reduce((a, b) => a + b) / 3 + low.reduce((a, b) => a + b) / 3, sunP = num(lightObj.power ?? sunO.power, 0, 3, inside ? 0.7 : under ? 0.15 : bright > 0.25 ? 1.1 : sky.sun ? 1 : 0.14), sunSz = num(sunO.size, 0, 40, 1.2), amb = num(f.ambient, 0, 1, inside ? 0.22 : 0.35);
-  const bodies = (Array.isArray(sky.bodies) ? sky.bodies : []).filter((x) => x && typeof x === 'object').slice(0, 4).map((b, i) => { const k = { planet: 0, moon: 1, gas: 2, earth: 3, blackhole: 4, hole: 4, galaxy: 5, star: 6, sun: 6 }[pick({ planet: 1, moon: 1, gas: 1, earth: 1, blackhole: 1, hole: 1, galaxy: 1, star: 1, sun: 1 }, b.kind, 'planet')]; return `c=body(c,d,${V(dir(b.at, [20 + i * 25, 22]))},${F((num(b.size, 0.2, 120, 10) / 2) * Math.PI / 180)},${F(k)},${V(color(b.color, [0.6, 0.5, 0.42]))},${b.ring ? '1.' : '0.'},${F(i + 1)});`; });
+  const bodies = (Array.isArray(sky.bodies) ? sky.bodies : []).filter((x) => x && typeof x === 'object').slice(0, 4).map((b, i) => { const k = { planet: 0, moon: 1, gas: 2, earth: 3, blackhole: 4, hole: 4, galaxy: 5, star: 6, sun: 6 }[pick({ planet: 1, moon: 1, gas: 1, earth: 1, blackhole: 1, hole: 1, galaxy: 1, star: 1, sun: 1 }, b.kind, 'planet')]; const at = k === 3 && Array.isArray(b.city) ? [num(b.city[0], -0.95, 0.95, 0), num(b.city[1], -0.95, 0.95, 0)] : [9, 9]; return `gC=vec2(${F(at[0])},${F(at[1])});gN=${b.night ? '1.' : '0.'};c=body(c,d,uO[${i}].xyz,uO[${i}].w,${F(k)},${V(color(b.color, [0.6, 0.5, 0.42]))},${b.ring ? '1.' : '0.'},${F(i + 1)});`; });
   const fogO = f.fog && typeof f.fog === 'object' ? f.fog : { density: typeof f.fog === 'number' ? f.fog : undefined }, fogD = num(fogO.density, 0, 1, under ? 0.5 : inside ? 0.05 : 0.06), fogC = color(fogO.color, under ? low.map((x) => x + 0.012) : low), part = pick(NOISE_DUST, f.air, ''), pk = part ? NOISE_DUST[part] : -1;
   // Rain and snow stay outdoors: from inside a room they show only through a window.
   const wet = part === 'rain' || part === 'snow', grey = wet || num(sky.clouds, 0, 1, 0) > 0.6, [ok, oc] = matOf(f.outside, f.outsideColor, 'sand');
@@ -326,7 +330,7 @@ export function compose(feed, HEAD, PERSON) {
   const starry = stars > 0 ? `{vec3 a=abs(d);vec2 e=a.x>a.y&&a.x>a.z?d.yz/a.x:a.y>a.z?d.xz/a.y:d.xy/a.z,q;float o;${layer(70, 0.05 * stars, 0.32, 1, 3)}${stars > 0.3 ? layer(120, 0.09 * stars, 0.36, 0.9, 11) : ''}${stars > 0.75 ? layer(190, 0.14, 0.5, 0.42, 29) + `{float z=dot(d,normalize(vec3(.42,.72,-.36))),w=exp(-z*z*14.),k=fbm(d.xy*4.+d.z*3.);c+=vec3(.62,.68,.95)*w*(.05+.2*k*k);${layer(210, 0.2, 0.36, 0.8, 47).replace('c+=', 'c+=w*')}c*=1.-.45*w*smoothstep(.52,.72,fbm(d.yz*7.+d.x*5.));}` : ''}c+=.03*${F(stars)}*vec3(.7,.75,1.)*pow(fbm(d.xy*3.+d.z*2.),3.)*4.;}` : '';
   const high = f.below && f.flight ? airGLSL(f, bright, low) : '';
   const src = `${HEAD}${PERSON}
-uniform vec3 uE,uF;uniform vec4 uK;uniform float uW;float gRo,gK,gB,gG,gT,gSp,gGs,gRf,gH;vec3 gAl,gEm;
+uniform vec3 uE,uF;uniform vec4 uK;uniform vec4 uO[4];uniform float uW;float gRo,gK,gB,gG,gT,gSp,gGs,gRf,gH;vec3 gAl,gEm;
 ${[...lib].map((l) => LIB[l]).join('\n')}
 float gDi;
 ${fns.join('\n')}
@@ -372,13 +376,15 @@ void surf(float k,vec3 q,vec3 l,vec3 col,vec3 lc,float gw,float sd){vec2 u=abs(l
  else if(k>26.5){float v=smoothstep(.07,.0,abs(fbm(u*1.1+sd)-.5)),z=step(.8,h2(floor(u*5.)))*smoothstep(.35,.1,length(fract(u*5.)-.5));gAl=col*(.5+.7*f);gEm=lc*(v*.5+z*.7)*(.55+.45*sin(uT*.8+f*12.))*max(gw,.5);gSp=.3;}
  else if(k>25.5){float z=fbm(vec2(q.x*2.2+q.z*2.2,q.y*.35+uT*1.5)),y=fbm(vec2(q.x*7.+q.z*7.,q.y*.8+uT*2.6));gAl=mix(col*.5,vec3(.85,.92,.95),z*y*2.2);gSp=.5;gEm=gAl*(.04+gw);}
  else{gAl=col*.35;gSp=1.;gGs=50.;gRf=.25;gEm=mix(col,lc,step(.01,gw)*.5)*(.12+gw*.6)*(.5+.8*f);}}
-vec3 body(vec3 c,vec3 d,vec3 b,float r,float k,vec3 col,float rg,float sd){vec3 x=normalize(cross(vec3(0,1,.01),b)),y=cross(b,x);float z=dot(d,b);if(z<.0)return c;vec2 u=vec2(dot(d,x),dot(d,y))/z/tan(min(r,1.3));float l=length(u);vec3 sn=normalize(${V(sunD)}-b*.75-x*.35);
+vec2 gC=vec2(9.);float gN=0.;vec3 body(vec3 c,vec3 d,vec3 b,float r,float k,vec3 col,float rg,float sd){vec3 x=normalize(cross(vec3(0,1,.01),b)),y=cross(b,x);vec2 u=vec2(dot(d,x),dot(d,y))/max(1.+dot(d,b),1e-3)/tan(r*.5);float l=length(u);vec3 sn=normalize(${V(sunD)}-b*.75-x*.35);sn=mix(sn,normalize(b+y*.16),gN);
  if(k>5.5)return c+col*(smoothstep(1.,.9,l)*2.+.25/(l*l+.1)*smoothstep(8.,1.,l));
  if(k>4.5){vec2 q=rot(.5)*u*vec2(1.,2.6);float a=atan(q.y,q.x)+log(length(q)+.05)*2.4;return c+col*exp(-length(q)*2.4)*(.5+.9*pow(.5+.5*sin(a*2.),2.)*(.5+fbm(u*6.)))+col*exp(-dot(q,q)*22.);}
  if(k>3.5){vec2 q=rot(.35)*u;float dk=length(q*vec2(1.,5.5));vec3 g=mix(vec3(1.,.45,.12),vec3(1.,.9,.7),smoothstep(2.6,1.2,dk))*smoothstep(3.1,2.2,dk)*smoothstep(1.1,1.5,dk)*(.5+.8*fbm(vec2(atan(q.y*5.5,q.x)*3.-uT*.2,dk*4.)));c+=vec3(1.,.7,.4)*.05/(abs(l-1.12)+.03)*smoothstep(3.,1.,l);if(l<1.&&q.y>-.06*sqrt(max(1.-l*l,0.)))c=vec3(0.);return c+(l<1.&&q.y>0.?vec3(0.):g*1.4);}
  if(rg>.5){vec2 q=rot(.42)*u*vec2(1.,3.6);float m=length(q),a=smoothstep(1.35,1.42,m)*smoothstep(2.35,2.25,m)*(.35+.6*vn(vec2(m*26.,sd)));if(l>1.||q.y<0.)c=mix(c,col*1.1,a*.85);if(l<1.&&q.y<0.&&a>.02)return c;}
+ if(l>.97&&k>2.5&&k<3.5){c+=vec3(.22,.5,1.)*exp(min(0.,(1.-l)*42.))*(.06+1.1*smoothstep(-.35,.5,dot(normalize(x*u.x+y*u.y),sn)));if(l>=1.)return c;}
  if(l<1.){vec3 n=vec3(u,sqrt(1.-l*l)),w=normalize(x*n.x+y*n.y-b*n.z);float df=max(dot(w,sn),0.);vec2 q=n.xy/(.6+n.z*.6)*1.8+sd*3.;vec3 a=col*(.6+.6*fbm(q*2.));if(k>.5&&k<1.5)a*=.6+.7*smoothstep(.35,.6,fbm(q*1.2+4.));else if(k>1.5&&k<2.5)a=col*(.55+.75*fbm(vec2(q.x*.5+.5*fbm(q*3.),q.y*6.)));else if(k>2.5){a=mix(vec3(.03,.09,.24),mix(vec3(.1,.17,.06),vec3(.3,.24,.13),fbm(q*3.)),smoothstep(.5,.56,fbm(q*1.1)));a=mix(a,vec3(.85),smoothstep(.48,.72,fbm(q*2.1+vec2(uT*.004,7.))));}
-  vec3 o=a*(df*1.5+.012)+mix(${V(low)},${V(top)},smoothstep(-.05,.6,d.y))*.85;if(k<.5||k>2.5)o+=mix(col,vec3(.3,.55,1.),step(2.5,k))*pow(1.-n.z,3.)*(df+.06)*.9;c=mix(c,o,smoothstep(1.,.985,l));}
+  float ct=0.;if(k>2.5&&k<3.5){float ld=smoothstep(.5,.56,fbm(q*1.1)),tw=smoothstep(.46,.72,fbm(q*5.+3.));vec2 g=q*46.,i=floor(g),e=fract(g)-.5;float o=h2(i);ct=ld*smoothstep(.16,.0,df)*(tw*(.10+1.5*step(.5,o)*smoothstep(.42,.0,length(e)))+.7*step(.93,o)*smoothstep(.3,.0,length(e))+2.2*pow(smoothstep(.62,.8,fbm(q*5.+3.)),2.))*smoothstep(1.,.8,l);float cd=dot(u-gC,u-gC);ct+=smoothstep(.16,.0,df)*(3.2*exp(-cd*2600.)+1.5*exp(-cd*320.)*smoothstep(.42,.7,fbm(u*70.)));}
+  vec3 o=a*(df*1.5+.012)+mix(${V(low)},${V(top)},smoothstep(-.05,.6,d.y))*.85;if(k<.5||k>2.5)o+=mix(col,vec3(.3,.55,1.),step(2.5,k))*pow(1.-n.z,3.)*(df+.06)*.9;o+=vec3(1.,.72,.38)*ct;c=mix(c,o,smoothstep(1.,.985,l));}
  return c;}
 vec3 sky(vec3 d){vec3 c=mix(${V(low)},${V(top)},smoothstep(-.05,.6,d.y));
  ${starry}
@@ -411,7 +417,7 @@ vec3 shade(vec3 ro,vec3 rd,float t,float m,vec3 fw){vec3 p=ro+rd*t,n=nrm(p,.0015
  return c+gEm;}
 vec2 march(vec3 ro,vec3 rd,float t0){float t=t0;vec2 h=vec2(0);for(int i=0;i<130;i++){h=map(ro+rd*t);if(h.x<.0011*t+.0004||t>420.)break;t+=min(h.x,30.)*${F(slope)};}if(t>420.||h.x>.08*t)return vec2(-1.);return vec2(t,h.y);}
 vec3 air(vec3 c,vec3 rd,float t){float a=1.-exp(-t*${F(fogD * fogD * (under ? 0.35 : 0.28))});vec3 g=${V(fogC)};${sky.sun && !under ? `g+=${V(sunC)}*.12*pow(max(dot(rd,${V(sunD)}),0.),6.);` : ''}g+=uK.y*${V(fogC.map((x) => x * 0.6 + 0.012))}*exp(-t*.02);return mix(c,g,a);}
-void main(){gYaw=clamp(uM.x*.7,-.7,.7);${setup.join('')}gDi=fract(52.98292*fract(dot(floor(gl_FragCoord.xy)+5.588*mod(floor(uT*30.),64.),vec2(.06711056,.00583715))));gV=vec3(0,0,1);gPose=0.;gRaise=0.;gG=0.;vec3 ro=uE,rd,ta=uF;vec3 w=normalize(ta-ro);if(abs(w.y)>.985)ta+=vec3(0,0,length(ta-ro)*.18);cam(ro,ta,uK.x,rd);gV=rd;w=normalize(ta-ro);
+void main(){gYaw=clamp(uM.x*.7,-.7,.7);${setup.join('')}gDi=fract(52.98292*fract(dot(floor(gl_FragCoord.xy)+5.588*mod(floor(uT*30.),64.),vec2(.06711056,.00583715))));gV=vec3(0,0,1);gPose=0.;gRaise=0.;gG=0.;vec3 ro=uE,rd,ta=uF;vec3 w=normalize(ta-ro);if(abs(w.y)>.985)ta+=vec3(0,0,length(ta-ro)*.18);cam(ro,ta,uK.x,rd);${adrift(f) ? '{vec2 u=(gl_FragCoord.xy*2.-uR)/uR.y;vec3 W=normalize(ta-ro),S=normalize(cross(vec3(0,1,0),W)),U=cross(W,S);float l=max(length(u),1e-5),a=2.*atan(l*.5/uK.x);rd=normalize(W*cos(a)+(u.x*S+u.y*U)/l*sin(a));}' : ''}gV=rd;w=normalize(ta-ro);
  float t=.03;for(int i=0;i<30;i++){float d=map(ro+rd*t).x;if(d>.0)break;t+=max(-d,.04);}
  vec2 h=march(ro,rd,t);vec3 c,tn=vec3(1.),ad=vec3(0.);float td=h.x;
  if(h.x>0.&&h.y>31.5){float m=h.y,i=floor(m/32.);gG=1.;float o=map(ro+rd*h.x).x;gG=0.;if(o>.004*h.x+.01){vec3 s=shade(ro,rd,h.x,m,w);vec3 n=nrm(ro+rd*h.x,.003);float fr=pow(1.-abs(dot(n,rd)),3.);if(uK.z<.5){ad=s*(.3+.5*fr)+gAl*.25;tn=mix(vec3(1.),gAl*7.,.35)*(1.-.5*fr);}float q=h.x;gG=1.;h=march(ro,rd,q);td=h.x;}}
@@ -439,6 +445,25 @@ export function shift(t) { // how far a thing has moved from the place it was pu
 const WAY = 1;
 // Ribs cross a passage at these distances: spacing, twice the spacing, and so on.
 export function ribs(inside) { const s = Array.isArray(inside?.size) ? inside.size : [7, 3.2, 12], R = Math.max(num(s[0], 1.2, 300, 7), num(s[1], 1.2, 300, 3.2)) / 2; return typeof inside?.ribs === 'number' ? num(inside.ribs, 0.6, 40, 2.4) : Math.max(1.5, Math.min(R * 0.75, 12)); }
+// Out in space. There the lens keeps every shape true, so that a round world is round wherever it is in the picture;
+// and everything has a real distance: it shrinks as one draws away from it and grows as one comes closer.
+export function adrift(f) {
+  if (!f || f.scene !== 'build' || word(f.ground) !== 'none' || f.inside || f.underwater || f.flight || f.below) return false;
+  const s = f.sky && typeof f.sky === 'object' ? f.sky : {}, bs = heavens(f); if (num(s.clouds, 0, 1, 0) > 0.2) return false;
+  return bs.some((b) => num(b.size, 0.2, 170, 10) >= 15 || (Array.isArray(b.at) && num(b.at[1], -90, 90, 0) < 0)) || (num(s.stars, 0, 1, 0) >= 0.3 && Math.max(...color(s.low ?? s.horizon ?? s.top, [0, 0, 0])) < 0.12);
+}
+const heavens = (f) => (Array.isArray(f?.sky?.bodies) ? f.sky.bodies : []).filter((x) => x && typeof x === 'object').slice(0, 4);
+// How large they really are, counted in Earths. A galaxy is so far off that nothing brings it nearer.
+const GIRTH = { earth: 1, moon: 0.273, planet: 1, gas: 10, blackhole: 5, hole: 5, star: 109, sun: 109, galaxy: Infinity };
+// Every world in the sky as it stands now: {name, kind, dir, girth, dist (from its middle, in Earths), r (half its width, in radians)}
+export function orbs(f) {
+  const list = heavens(f), key = JSON.stringify(list), kept = f.camera?.orbs && f.camera.orbsOf === key ? f.camera.orbs : null;
+  return list.map((b, i) => {
+    const kind = pick(GIRTH, b.kind, 'planet'), girth = GIRTH[kind], [z, e] = vec(b.at, -360, 360, [20 + i * 25, 22]).map((x) => (x * Math.PI) / 180), r0 = (num(b.size, 0.05, 170, 10) * Math.PI) / 360, o = { name: String(b.name || (kind === 'earth' ? 'Earth' : kind === 'gas' ? 'giant planet' : kind === 'blackhole' || kind === 'hole' ? 'black hole' : kind)).slice(0, 40), kind, girth, key };
+    if (!kept?.[i] || girth === Infinity) return { ...o, dir: [Math.sin(z) * Math.cos(e), Math.sin(e), Math.cos(z) * Math.cos(e)], r: r0, dist: girth === Infinity ? Infinity : girth / Math.sin(r0), start: girth / Math.sin(r0) };
+    return { ...o, dir: kept[i].slice(0, 3), dist: kept[i][3], r: Math.asin(Math.min(0.9999, girth / kept[i][3])), start: girth / Math.sin(r0) };
+  });
+}
 export function eye(feed) {
   const v = viewpoint(feed), c = feed.camera && typeof feed.camera === 'object' ? feed.camera : {}, ins = feed.inside, sz = ins ? vec(ins.size, 1.2, 300, [7, 3.2, 12]) : null;
   const fr = feed.frame && !c.live && !c.path ? feed.frame : {}, h = v.h ? (sz ? Math.min(v.h, sz[1] * 0.7) : v.h) : sz ? Math.min(sz[1] * (v.lens === 0 || v.lens === undefined ? 0.74 : 0.5), 6) : 1.7;
@@ -446,7 +471,7 @@ export function eye(feed) {
   if (sz && !c.outside) { const k = word(ins.shape ?? ins), round = /tunnel|cave|dome|tube|ship/.test(k) ? 0.6 : 0.9; at = [Math.min(sz[0] / 2 * round, Math.max(-sz[0] / 2 * round, at[0])), Math.min(sz[1] * (round < 0.8 ? 0.75 : 0.94), Math.max(0.15, at[1])), Math.min(sz[2] - 0.6, Math.max(-0.6, at[2]))]; } else if (word(feed.ground) !== 'none' && feed.ground) at[1] = Math.max(at[1], 0.35);
   if (Math.hypot(at[0] - to[0], at[1] - to[1], at[2] - to[2]) < 0.05) to[2] += 5;
   const move = word(c.move) || v.move || 'still';
-  return { at, to, zoom: num(fr.zoom ?? c.zoom, 0.6, 14, 1.5), move, lamp: num(feed.lamp, 0, 2, v.lamp || 0) };
+  return { at, to, round: adrift(feed), zoom: num(fr.zoom ?? c.zoom, 0.6, 14, 1.5), move, lamp: num(feed.lamp, 0, 2, v.lamp || 0) };
 }
 // Everything that needs a new shader when it changes.
 export const signature = (f) => JSON.stringify([f.things, f.inside, f.ground, f.groundColor, f.outside, f.outsideColor, f.hills, f.sky, f.light, f.lamps, f.ambient, f.fog, f.air, f.underwater, f.color, f.from, f.lamp, f.travel, !!f.auto, f.below, f.flight?.h0, f.flight?.was]);
@@ -473,14 +498,23 @@ export function copies(t) {
   const n = cn.map((x, j) => (Math.abs(st[j]) > 0.01 ? x : 1)); for (let z = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0; x < n[0] && out.length < 400; x++) out.push([b.at[0] + st[0] * x, b.at[1] + st[1] * y, b.at[2] + st[2] * z]); return out;
 }
 const plans = new WeakMap();
+// Where a place lies seen from a thing: [to its right, behind its front]
+export const within = (b, p) => { const x = p[0] - b.at[0], z = p[2] - b.at[2], c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [c * x - s * z, s * x + c * z]; };
+// How high its top is there: stairs and ramps rise from front to back.
+export const topAt = (b, p) => { if (b.climb) return b.low + 0.1 + (b.high - b.low - 0.1) * Math.max(0, Math.min(1, within(b, p)[1] / b.d + 0.5)); if (b.pitch) return b.high + within(b, p)[1] * Math.tan((b.pitch * Math.PI) / 180); return b.high; };
+// The highest thing to stand on at a place, no higher than "most". Null over nothing at all.
+export function floorAt(f, p, most, skip) {
+  let y = word(f.ground) === 'none' && !f.inside ? null : 0;
+  for (const b of footprints(f)) { if (b.of === skip || b.alive || !b.high) continue; const [x, z] = within(b, p); if (Math.abs(x) > b.w / 2 + 0.1 || Math.abs(z) > b.d / 2 + 0.1) continue; const t = topAt(b, p); if (t <= most && (y === null || t > y)) y = t; } return y;
+}
 export function footprints(f) {
   const key = Array.isArray(f.things) ? f.things : null; if (!key) return []; const live = key.some((t) => t && (t.slide || /^(walk|approach)$/.test(word(t.move)))); if (!live && plans.has(key) && plans.get(key).n === key.length) return plans.get(key).list;
   const list = []; for (const t of key) {
     if (!t || typeof t !== 'object' || t.cut) continue; const w = word(t.shape); if (/beam|laser|^ray$|lightning|tube$|pipe|cable|rail|window|traffic|convoy|firefl|motes|wisps|swarm|flock|city$|^city|skyline|island|waterfall/.test(w) || /roam|circle|cross|fly/.test(word(t.move)) || t.scatter) continue; const off = shift(t);
     const k = KIT[w] ? w : KIT[ALIAS[w]] ? ALIAS[w] : '', kit = KIT[k], at = vec(t.at, -400, 400, [0, 0, 8]).map((x, i) => x + (i === 0 ? off[0] : i === 2 ? off[1] : 0)); let b;
     if (kit) { b = typeof kit.box === 'function' ? kit.box(t) : kit.box; const want = Array.isArray(t.size) ? Math.max(...t.size.map((x) => num(x, 0, 400, 0))) : num(t.size, 0, 400, 0); if (want) b = b.map((x) => (x * want) / Math.max(...b)); } else b = Array.isArray(t.size) ? vec(t.size, 0.01, 800, [1, 1, 1]) : Array(3).fill(num(t.size, 0.01, 800, 1));
-    if (b[1] < 0.25) continue; const yaw = (num(Array.isArray(t.turn) ? t.turn[0] : t.turn, -720, 720, 0) * Math.PI) / 180, thin = /portal|arch|ring|frame|ribs|gate/.test(k || w), rp = t.repeat && typeof t.repeat === 'object' ? t.repeat : null, st = rp ? (Array.isArray(rp.step) ? vec(rp.step, -200, 200, [0, 0, 0]) : [0, 0, num(rp.step, -200, 200, b[2] * 1.6)]) : null, n = rp ? Math.min(30, num(Array.isArray(rp.count) ? Math.max(...rp.count.map(Number)) : rp.count, 1, 60, 5)) : 1;
-    for (let i = 0; i < n; i++) list.push({ name: String(t.name || t.role || t.kind || t.shape).slice(0, 30).toLowerCase(), label: String(t.name || t.role || t.kind || t.shape).slice(0, 40), alive: /^(person|being|astronaut|beast)$/.test(k), at: st ? at.map((x, j) => x + st[j] * i) : at, w: thin ? 0.01 : b[0], d: thin ? 0.01 : b[2], low: at[1] - 0.1, high: thin ? 0 : at[1] + b[1], yaw });
+    const flat = b[1] < 0.25; if (b[1] < 0.02 || (flat && Math.min(b[0], b[2]) < 0.2)) continue; const pitch = Array.isArray(t.turn) && w !== 'stairs' ? num(t.turn[1], -90, 90, 0) : 0, yaw = (num(Array.isArray(t.turn) ? t.turn[0] : t.turn, -720, 720, 0) * Math.PI) / 180, thin = /portal|arch|ring|frame|ribs|gate|ladder/.test(k || w), rp = t.repeat && typeof t.repeat === 'object' ? t.repeat : null, st = rp ? (Array.isArray(rp.step) ? vec(rp.step, -200, 200, [0, 0, 0]) : [0, 0, num(rp.step, -200, 200, b[2] * 1.6)]) : null, n = rp ? Math.min(30, num(Array.isArray(rp.count) ? Math.max(...rp.count.map(Number)) : rp.count, 1, 60, 5)) : 1;
+    for (let i = 0; i < n; i++) list.push({ name: String(t.name || t.role || t.kind || t.shape).slice(0, 30).toLowerCase(), label: String(t.name || t.role || t.kind || t.shape).slice(0, 40), alive: /^(person|being|astronaut|beast)$/.test(k), at: st ? at.map((x, j) => x + st[j] * i) : at, w: thin ? 0.01 : b[0], d: thin ? 0.01 : b[2], low: at[1] - 0.1 + (st ? st[1] * i : 0), high: thin ? 0 : at[1] + b[1] + (st ? st[1] * i : 0), top: at[1] + b[1] + (st ? st[1] * i : 0), yaw, flat, of: t, climb: /^(stairs|ramp)$/.test(k || resolve(t.shape)), pitch: !thin && Math.abs(pitch) > 4 && Math.abs(pitch) < 50 && b[1] < 1 ? pitch : 0, room: !thin && !rp && /^(box|cylinder|dome|pyramid|craft)$/.test(k || resolve(t.shape)) && b[0] >= 3 && b[2] >= 2.5 && b[1] >= 2.4 });
   }
   plans.set(key, { n: key.length, list }); return list;
 }

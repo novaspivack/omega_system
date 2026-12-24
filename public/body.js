@@ -62,6 +62,12 @@ function nearest(box, p) { const c = Math.cos(box.yaw), s = Math.sin(box.yaw), x
 
 // {"name","at","turn","of":[parts]} is one thing made of several, each measured from its own middle: here it is set in its
 // place, and the parts become things like all others. A plain list in the list is taken apart too.
+// Something is added to a picture that may be full already (it holds 30). An artist begins with what matters most, so room is
+// made at the end of the list, and what a correction brings goes in before that end, where the next one won't push it out.
+export function join(old, add) {
+  const a = (Array.isArray(old) ? old : []), b = (Array.isArray(add) ? add : []).slice(0, 15), all = [...a, ...b]; if (all.length <= 30) return all;
+  const keep = Math.min(a.length, 30 - b.length), front = Math.min(keep, 15); return [...a.slice(0, front), ...b, ...a.slice(front, keep)];
+}
 export function spread(list) {
   return (Array.isArray(list) ? list : []).flatMap((g) => {
     if (Array.isArray(g)) return spread(g); if (!g || typeof g !== 'object' || !Array.isArray(g.of)) return [g];
@@ -74,7 +80,7 @@ export function spread(list) {
       if (deg && t.repeat && Array.isArray(t.repeat.step) && !Array.isArray(t.repeat.count)) { const [a, b, d] = t.repeat.step.map(Number); o.repeat = { ...t.repeat, step: [c * a + s * d, b, -s * a + c * d] }; }
       if (again && !t.on && !t.repeat) o.repeat = again;
       if (k !== 1) { if (t.size !== undefined) o.size = big(t.size); if (t.points) o.points = big(t.points); if (t.deep) o.deep = big(t.deep); }
-      if (!i && g.name && !parts.some((x) => word(x.name) === word(g.name))) o.name = g.name; for (const p of ['with', 'move', 'speed', 'range']) if (g[p] !== undefined) o[p] ??= g[p]; return o;
+      if (!i && g.name && !parts.some((x) => word(x.name) === word(g.name))) o.name = g.name; for (const p of ['with', 'move', 'speed', 'range', 'outside']) if (g[p] !== undefined) o[p] ??= g[p]; return o;
     });
   });
 }

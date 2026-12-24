@@ -1,11 +1,12 @@
 import { aloft } from './air.js';
-import { mode, step, near, heading, cruise, restart, underWay, called } from './drive.js';
+import { mode, step, near, heading, cruise, restart, underWay, called, lift, distance, SAID } from './drive.js';
 import { newGame, composeTurn, composeBrief, planDue, bootText, remember, recall, newLife, die, MOST, engage, exchange, disengage, invent } from './director.js';
 import { Parser } from './protocol.js';
 import { SceneGL, GL_SCENES, photograph } from './scenes.js';
 import { pointed, outline } from './stage.js';
 import { settled, prose, proofBrief, readProof } from './proof.js';
 import { Signal } from './signal.js';
+import { join } from './body.js';
 import { bare, commissions, drawBrief, readDraw, wordsDone } from './artist.js';
 import { drawVector, VECTOR_SCENES } from './vectors.js';
 import { startAudio, setMuted, play, setPlace, speak, silence, motor, notes, utter } from './audio.js';
@@ -209,7 +210,7 @@ function reprint(o) { // the photograph in a document has been developed
   const t = [...tabs].reverse().find((x) => x.kind === 'doc' && same(x.title, o.on)); if (!t) return; t.data.photo = o.photo; delete t.data.photoData; keep(t); if (active === t && !instant) show(t);
 }
 function updateFeed(o, at = null) { // at: a picture that has just been drawn, wherever the player is by now
-  const change = o.change; delete o.change; delete o.drawn; const feeds = [...tabs].reverse().filter((x) => x.kind === 'feed'), t = at || (o.on ? feeds.find((x) => same(x.title, o.on) || same(x.data.cam, o.on)) : feeds.includes(cam) ? cam : feeds[0]); delete o.on; if (!t) return; if (change && !turning && !instant && !at && t.data.scene === 'build' && !t.data.pending) { const words = spoken; setTimeout(() => repaint(t, words, change)); } if (Array.isArray(o.add)) { o.things = [...(o.things || t.data.things || []), ...o.add].slice(-30); delete o.add; } if (o.camera && t.data.camera) o.camera = { ...t.data.camera, live: false, edge: false, ...o.camera }; if ('travel' in o || 'goal' in o) restart(t.data);
+  const change = o.change; delete o.change; delete o.drawn; const feeds = [...tabs].reverse().filter((x) => x.kind === 'feed'), t = at || (o.on ? feeds.find((x) => same(x.title, o.on) || same(x.data.cam, o.on)) : feeds.includes(cam) ? cam : feeds[0]); delete o.on; if (!t) return; if (change && !turning && !instant && !at && t.data.scene === 'build' && !t.data.pending) { const words = spoken; setTimeout(() => repaint(t, words, change)); } if (Array.isArray(o.add)) { o.things = join(o.things || t.data.things, o.add); delete o.add; } if (o.camera && t.data.camera) o.camera = { ...t.data.camera, live: false, edge: false, ...o.camera }; if ('travel' in o || 'goal' in o) restart(t.data);
   Object.assign(t.data, o); const fresh = t.data.pending && !bare(t.data); if (fresh) { delete t.data.pending; t.at = performance.now(); t.ok = undefined; } aloft(t.data); if (o.below && o.title) { t.title = str(o.title, 60); const b = t.card?.querySelector('.card-tx b'); if (b) b.textContent = t.title; if (active === t) renderTabs(); } t.shot = false; keep(t); if (active === t) { if (fresh) show(t); else { dress(t); game.feed = t.data; setPlace(t.data); } } else if (!claimed && !at) show(t); else if (!instant) { t.unseen = true; t.card?.classList.add('new'); renderTabs(); if (fresh) snap(t); } if (at) { if (fresh && !instant) play('feed'); return; } claimed = true; if (!instant && (o.pose || o.anomaly > .5)) play('static');
 }
 function renderTabs() {
@@ -281,7 +282,7 @@ function dress(tab) {
   ui.under.replaceChildren(); if (d.caption) ui.under.append(el('p', '', str(d.caption, 300)));
   const how = d.pending ? null : mode(d); if (how) { // the wheel
     const pad = el('div', 'pad'), key = (label, name, k, n) => { const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-label', name); const on = (e) => { e.preventDefault(); keys[k] = n; }, off = () => { if (keys[k] === n) keys[k] = 0; }; b.onpointerdown = on; b.onpointerup = b.onpointerleave = b.onpointercancel = off; b.onkeydown = (e) => { if (/^(Enter| )$/.test(e.key)) on(e); }; b.onkeyup = off; b.oncontextmenu = (e) => e.preventDefault(); return b; };
-    pad.append(key('◀', 'turn left', 'side', -1), key('▲', 'ahead', 'ahead', 1), key('▼', 'back', 'ahead', -1), key('▶', 'turn right', 'side', 1)); if (how !== 'ground') pad.append(key('up', 'rise', 'rise', 1), key('down', 'sink', 'rise', -1));
+    pad.append(key('◀', 'turn left', 'side', -1), key('▲', 'ahead', 'ahead', 1), key('▼', 'back', 'ahead', -1), key('▶', 'turn right', 'side', 1)); pad.append(key('up', 'rise', 'rise', 1), key('down', 'sink', 'rise', -1));
     ui.wheel = el('span', 'dim'); ui.act = el('span', 'act'); pad.append(ui.wheel, ui.act); ui.under.append(pad); ui.said = ''; steer(tab, true);
   }
   const c = d.recorded ? [] : Array.isArray(d.controls) ? d.controls.slice(0, 6) : [];
@@ -292,9 +293,9 @@ const keys = { ahead: 0, side: 0, rise: 0 }, KEY = { ArrowUp: ['ahead', 1], w: [
 view.addEventListener('keydown', (e) => { const k = KEY[e.key]; if (!k || e.metaKey || e.ctrlKey || e.altKey || !mode(active?.data)) return; e.preventDefault(); keys[k[0]] = k[1]; });
 addEventListener('keyup', (e) => { const k = KEY[e.key]; if (k && keys[k[0]] === k[1]) keys[k[0]] = 0; }); addEventListener('blur', () => { keys.ahead = keys.side = keys.rise = 0; });
 function steer(tab, fresh) { // what the machine is next to, and what can be done about it
-  const { ui, data: d } = tab; if (!ui?.act) return; const n = near(d), c = d.camera || {}, go = c.edge && !n && !d.flight, k = `${n?.name}|${go}|${underWay(d)}`; ui.wheel.textContent = underWay(d) ? 'under way: any arrow key takes the wheel' : c.live || d.flight?.live ? `heading ${String(heading(d)).padStart(3, '0')}${d.flight ? `, ${Math.round(d.flight.y / 10) * 10} m up` : ''}` : 'click the picture and steer with the arrow keys'; if (!fresh && k === ui.said) return; ui.said = k;
+  const { ui, data: d } = tab; if (!ui?.act) return; const n = near(d), c = d.camera || {}, go = c.edge && !n && !d.flight, far = c.live ? distance(d) : '', km = far.match(/^([\d,]+) km above/)?.[1], k = `${n?.name}|${go}|${underWay(d)}`; ui.wheel.textContent = underWay(d) ? 'under way: any arrow key takes the wheel' : c.live || d.flight?.live ? `heading ${String(heading(d)).padStart(3, '0')}${d.flight ? `, ${Math.round(d.flight.y / 10) * 10} m up` : lift(d) > 0.3 ? `, ${Math.round(lift(d) * 10) / 10} m up` : ''}${far ? `, ${far}` : ''}` : 'click the picture and steer with the arrow keys'; if (km) for (const x of ui.bl.children) if (SAID.test(x.textContent)) x.textContent = x.textContent.replace(SAID, (m, was) => m.replace(was, km)); if (!fresh && k === ui.said) return; ui.said = k;
   ui.act.replaceChildren(); const add = (t) => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => submit(`[${str(d.cam || d.title, 40)}] ${t}`); ui.act.append(b); };
-  if (n) add(d.flight ? `look down at ${n.name}` : n.way ? `${/stairs|stair|ladder/i.test(n.name) ? 'take' : 'go through'} ${called(n)}` : `examine ${called(n)}`); else if (go) add('keep going this way');
+  if (n) add(d.flight ? `look down at ${n.name}` : n.way ? `${/stairs|stair|ladder/i.test(n.name) ? 'take' : 'go through'} ${called(n)}` : `examine ${called(n)}`); if (n?.room && !n.way) add(`find a way into ${called(n)}`); if (!n && go) add(c.down ? `go down to ${c.down}` : 'keep going this way');
 }
 view.addEventListener('pointermove', (e) => { const r = view.querySelector('.screen')?.getBoundingClientRect(); if (r) mouse = [clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), clamp(-((e.clientY - r.top) / r.height * 2 - 1), -1, 1)]; });
 
@@ -439,15 +440,19 @@ let sure = null;
 const CHEAT = /^\/?(?:please )?(?:(?:turn|switch|go|enter|enable|activate|start|use|begin|stop|exit|leave|end|quit|disable|cancel|toggle)\s+)?(?:(?:on|off|into|out of|the)\s+)*cheat(?:s|ing|\s*mode|\s*codes?)?(?:\s+(?:on|off|please|now))*[.!?]*$/i;
 function cheating(text) {
   const say = (s) => { $('cmd').value = ''; mirror(); hush(); out.append(el('div', 'ln you', `${game.state.prompt} ${s}`)); toEnd(); };
-  if (CHEAT.test(text)) { say(text); if (/\b(off|stop|exit|leave|end|quit|disable|cancel|out)\b/i.test(text)) { if (game.cheat) cheat(false); else print('~~ Cheat mode is not on.'); } else if (game.cheat) print('~~ Cheat mode is already on. Type "cheat mode off" to stop.'); else askSure(); return true; }
+  if (CHEAT.test(text)) { say(text); if (/\b(off|stop|exit|leave|end|quit|disable|cancel|out)\b/i.test(text)) { if (game.cheat) cheat(false); else print('~~ Cheat mode is not on.'); } else if (game.cheat) { print('~~ Cheat mode is already on. Type "cheat mode off" to stop.'); ideas(); } else askSure(); return true; }
   if (!sure) return false; const yes = /^(y|yes|yeah|yep|sure|ok|okay|i'?m sure|do it|yes please)\b[\s\S]{0,16}$/i.test(text), no = /^(n|no|nope|never ?mind|cancel)\b[\s\S]{0,16}$/i.test(text); if (!yes && !no) { settleSure(); return false; } say(text); settleSure(); if (yes) cheat(true); else print('~~ Cheat mode stays off.'); return true;
 }
 function settleSure() { sure?.querySelectorAll('button').forEach((b) => { b.disabled = true; }); sure = null; }
 async function askSure() {
   print('!! Are you sure? Spoilers await.'); const mine = token; await drained(); if (mine !== token || !game) return; settleSure(); const w = el('div', 'ln ref sure'), b = (t, on) => { const x = el('button', '', t); x.type = 'button'; x.onclick = () => { settleSure(); if (busy) return; if (on) cheat(true); else print('~~ Cheat mode stays off.'); }; w.append(x); }; b('Yes', true); b('No', false); sure = w; out.append(w); toEnd();
 }
+const IDEAS = ['Go to the DMT realm', 'Try hacking from the DMT realm into the realm beyond it', 'Fly an alien reproduction vehicle over New York City at night', 'Go to the base in Antarctica', 'Ride the maglev from Groom Lake to the deep base under Denver', 'Stand on the bridge of a Space Force destroyer near the rings of Saturn'];
+function ideas() { // things to try, to click: they stay in the text, and "cheat mode" brings them back
+  print('Things to try, or ask for anything else:'); const mine = token; drained().then(() => { if (mine !== token || !game) return; for (const x of IDEAS) { const w = el('div', 'ln ref'), b = el('button', '', x); b.type = 'button'; b.onclick = () => { if (!busy) submit(x); }; w.append(b); out.append(w); } toEnd(); });
+}
 function cheat(on) {
-  if (!game || !!game.cheat === on) return; const s = game.state; if (on) { game.cheat = { clearance: s.clearance, trace: s.trace, next: s.next || [] }; s.clearance = 9; s.trace = 0; s.next = ['what is really going on here?', 'list everywhere I can go', 'take me to the deepest level']; print('## CHEAT MODE ON\nClearance 9, and nobody is tracing you. Go anywhere, be anything, do anything at all, however impossible, or ask what is true. The game will make it happen.\n~~ Type "cheat mode off" whenever you want to play on normally.'); play('contact'); }
+  if (!game || !!game.cheat === on) return; const s = game.state; if (on) { game.cheat = { clearance: s.clearance, trace: s.trace, next: s.next || [] }; s.clearance = 9; s.trace = 0; s.next = ['what is really going on here?', 'list everywhere I can go', 'take me to the deepest level']; print('## CHEAT MODE ON\nClearance 9, and nobody is tracing you. Go anywhere, be anything, do anything at all, however impossible, or ask what is true. The game will make it happen.\n~~ Type "cheat mode off" whenever you want to play on normally.'); ideas(); play('contact'); }
   else { const c = game.cheat; game.cheat = null; s.clearance = c.clearance; s.trace = c.trace; s.next = c.next; print('~~ Cheat mode is off. Your old clearance is back. What you did, found and learned stays.'); }
   renderState(); renderNext(); save(); toEnd();
 }
@@ -510,7 +515,7 @@ async function proof(raw, tab = active) {
   const others = [...raw.matchAll(/^@@feed\s+(\{.*\})\s*$/gm)].map((x) => { try { const o = JSON.parse(x[1]); return str(o.title || o.cam || o.scene, 60); } catch { return ''; } }).filter((x) => x && x !== tab?.title), words = prose(raw), mine = token, turn = game.turn; if (!tab || tab.kind !== 'feed' || tab.data.pending || tab.data.recorded || !GL_SCENES.has(tab.data.scene) || game.over) return; const here = () => mine === token && turn === game.turn && !busy && active === tab && tabs.includes(tab); const later = () => { if (mine === token && active !== tab && !tab.retried) { tab.retried = true; tab.check = raw; } };
   if (!/^@@(feed|update)\b/m.test(raw) && !(words.length > 60 && !/^@@(doc|figure)\b/m.test(raw))) return;
   try {
-    const quick = settled(tab.data, others.length ? '' : words); await nap(0); if (quick && here()) amend(tab, quick); if (!brain.look || easy()) return;
+    const quick = settled(tab.data, others.length ? '' : words, raw); await nap(0); if (quick && here()) amend(tab, quick); if (!brain.look || easy()) return;
     for (let pass = 0; pass < 2; pass++) { if (pass) await nap(1800); const shots = await frames(tab); if (!here()) return later(); if (pass && !shots.length) return; const got = readProof(await brain.look(proofBrief(tab.data, words, pass > 0, others), shots)); if (!pass) checks.done += 1; if (!got?.update) return; if (!here()) return later(); if (!amend(tab, got.update)) return; if (!pass) checks.fixed += 1; if (got.wrong.length) console.info('picture corrected:', got.wrong.join(' | ')); }
   } catch (e) { slow(e); if (!busy) checks.failed = str(e?.code || 'error', 40); console.warn('picture check skipped', e?.code || e); }
 }

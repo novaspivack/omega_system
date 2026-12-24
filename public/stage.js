@@ -1,8 +1,8 @@
 // The picture and the words must agree. Before a place is drawn, this makes sure that
 // everyone its caption mentions is there, life-size, not hidden and large enough to see.
 // It also works out what the player has clicked on.
-import { frames, outward, posed, settleBodies, turnTo } from './body.js';
-import { copies, eye, extent, resolve, ROLES, now } from './build.js';
+import { frames, joints, outward, posed, scaleOf, settleBodies, turnTo } from './body.js';
+import { copies, eye, extent, floorAt, resolve, ROLES, now, within } from './build.js';
 import { mode } from './drive.js';
 import { aloft, sighted } from './air.js';
 
@@ -53,7 +53,7 @@ function lensOf(e) { // axes of a view
   const w = e.to.map((x, i) => x - e.at[i]), l = Math.hypot(...w) || 1, f = w.map((x) => x / l), h = Math.hypot(f[0], f[2]) || 0.001, s = [f[2] / h, 0, -f[0] / h], v = [f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]]; return { f, s, v };
 }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-function project(e, p) { const { f, s, v } = lensOf(e), d = p.map((x, i) => x - e.at[i]), z = dot(d, f); return z < 0.1 ? null : { x: (dot(d, s) * e.zoom) / z, y: (dot(d, v) * e.zoom) / z, z }; }
+function project(e, p) { const { f, s, v } = lensOf(e), d = p.map((x, i) => x - e.at[i]), z = dot(d, f); if (e.round) { const k = Math.hypot(...d), w = (k + z) / 2; return z < 0.1 ? null : { x: (dot(d, s) * e.zoom) / w, y: (dot(d, v) * e.zoom) / w, z }; } return z < 0.1 ? null : { x: (dot(d, s) * e.zoom) / z, y: (dot(d, v) * e.zoom) / z, z }; }
 // Where a line from a towards b first meets a box, as a share of the way; Infinity if it misses.
 function meets(box, a, b, pad = 0) {
   const c = Math.cos(box.yaw), n = Math.sin(box.yaw), to = (p) => { const x = p[0] - box.at[0], z = p[2] - box.at[2]; return [c * x - n * z, p[1] - box.at[1], n * x + c * z]; }, p = to(a), q = to(b), lo = [-box.w / 2 - pad, -pad, -box.d / 2 - pad], hi = [box.w / 2 + pad, box.h + pad, box.d / 2 + pad]; let t0 = 0, t1 = 1e9;
@@ -88,6 +88,70 @@ function crowd(f) {
 const ownShape = (t, noun) => { const n = noun.replace(/s$/, ''); return new RegExp(`\\b${n}s?\\b(?!['’]s? )(?! (basket|bed|bowl|collar|lead|leash|food|toy|house|flap|cage|print|track|hair|picture|photo|statue)s?\\b)`).test(String(t.name || '').toLowerCase()); };
 const POSES = { stand: { hips: [0, 0.94, 0] }, walk: { hips: [0, 0.92, 0], right_foot: [0.1, 0, 0.3], left_foot: [-0.1, 0.02, -0.3], right_hand: [0.24, 0.9, -0.16], left_hand: [-0.24, 0.92, 0.24] }, raise: { hips: [0, 0.94, 0], right_hand: [0.3, 1.88, 0.1] }, sit: { hips: [0, 0.5, 0], right_foot: [0.1, 0, 0.44], left_foot: [-0.1, 0, 0.44], right_hand: [0.12, 0.62, 0.34], left_hand: [-0.12, 0.62, 0.34] }, down: { hips: [0, 0.14, 0], chest: [0, 0.14, -0.49], head: [0, 0.16, -0.74], front: [0, 1, 0], right_foot: [0.1, 0.05, 0.8], left_foot: [-0.1, 0.05, 0.8] } };
 const SMALL = [[/\b(cat|kitten|rat|mouse|rabbit|squirrel|weasel|stoat|ferret)s?\b/, 0.55], [/\b(dog|puppy|hound|fox|coyote|jackal|badger|lamb|goat|sheep)s?(es)?\b/, 1], [/\b(wolf|wolves|pig|boar|leopard|panther|lynx)s?\b/, 1.3]]; // the ready-made animal has the build of a horse
+// Stairs, ramps and ladders lead somewhere: from "at", their foot, up to "to", and always down to what is below them.
+function reach(f, list) {
+  const three = (v) => (Array.isArray(v) ? [0, 1, 2].map((i) => Number(v[i]) || 0) : null), two = (x) => Math.round(x * 100) / 100, turn = (t) => ((Number(Array.isArray(t.turn) ? t.turn[0] : t.turn) || 0) * Math.PI) / 180;
+  for (const t of list) {
+    const is = resolve(t.shape); if (/^(stairs|ramp|ladder)$/.test(is) && three(t.to) && !t.repeat) {
+      let a = three(t.at) || [0, 0, 8], b = three(t.to); if (a[1] > b[1]) [a, b] = [b, a]; const up = Math.max(0.2, b[1] - a[1]), dx = b[0] - a[0], dz = b[2] - a[2], far = Math.hypot(dx, dz), w = Array.isArray(t.size) ? Number(t.size[0]) || 1.4 : Number(t.size) || (is === 'ladder' ? 0.5 : 1.4);
+      if (is === 'ladder') { t.at = [two(b[0]), two(a[1]), two(b[2])]; t.size = [w, two(up), 0.08]; if (far > 0.2) t.turn ??= Math.round((Math.atan2(dx, dz) * 180) / Math.PI); }
+      else { const run = Math.max(far, up * (is === 'ramp' ? 2 : 1.1)), u = far > 0.05 ? [dx / far, dz / far] : [0, 1]; t.at = [two(b[0] - (u[0] * run) / 2), two(a[1]), two(b[2] - (u[1] * run) / 2)]; t.size = [w, two(up), two(run)]; t.turn = Math.round((Math.atan2(u[0], u[1]) * 180) / Math.PI); }
+      delete t.to;
+    }
+  }
+  const under = (t, p, y) => floorAt({ things: list.filter((o) => o !== t && !/^(stairs|ramp|ladder)$/.test(resolve(o.shape))), ground: f.ground, inside: f.inside }, p, y + 0.15);
+  for (const t of list) {
+    const is = resolve(t.shape), at = three(t.at); if (!at || t.move || t.on || t.scatter) continue; const y = turn(t);
+    if (/^(stairs|ramp|ladder)$/.test(is) && !t.repeat) {
+      const b = extent(t); if (!b.w || !b.h) continue; const foot = is === 'ladder' ? at : [at[0] - (Math.sin(y) * b.d) / 2, 0, at[2] - (Math.cos(y) * b.d) / 2], low = under(t, foot, at[1]); if (low === null || at[1] - low < 0.06) continue;
+      const k = (at[1] - low + b.h) / b.h, d = is === 'ladder' ? b.d : b.d * k, back = (d - b.d) / 2; t.size = [b.w, two(b.h * k), two(d)]; t.at = [two(at[0] - Math.sin(y) * back), two(low), two(at[2] - Math.cos(y) * back)];
+    } else if (t.repeat && typeof t.repeat === 'object' && !Array.isArray(t.repeat.count) && Array.isArray(t.repeat.step) && resolve(t.shape) === 'box') { // a flight made of single steps
+      const s = three(t.repeat.step), n = Number(t.repeat.count) || 5, side = Math.hypot(s[0], s[2]), rise = Math.abs(s[1]), b = extent(t); if (!(rise >= 0.08 && rise <= 0.5 && side >= 0.1 && side <= 0.8 && n > 2 && b.h < 0.6)) continue;
+      const down = s[1] < 0, foot = down ? at.map((x, i) => x + s[i] * (n - 1)) : at, low = under(t, foot, foot[1]); if (low === null) continue; const more = Math.min(60 - n, Math.floor((foot[1] - low + 0.02) / rise)); if (more < 1) continue;
+      t.repeat = { ...t.repeat, count: n + more }; if (!down) t.at = at.map((x, i) => two(x - s[i] * more));
+    }
+  }
+}
+// Whoever sits in something is inside all of it: knees, feet, elbows and head on this side of its walls, feet on its floor.
+// What they reach through is a real opening (something cut out), or nothing. Returns true if somebody had to move.
+const AROUND = /^(chair|bed|table|console|ring|arch|frame|portal|ribs|tower|tree|plant|window|city|island|dome|stairs|ramp|ladder|tube|gate)$/, LIMBS = ['hips', 'chest', 'head', ...['right', 'left'].flatMap((s) => ['shoulder', 'elbow', 'knee', 'foot', 'heel', 'toe'].map((k) => `${s}_${k}`))];
+// Do they sit in something big enough to hold them, or between its floor and its sides?
+function aboard(list, t) {
+  if (!/sit|seat/.test(word(t.pose))) return false; const p = extent(t).at, y = p[1] + 0.5 * scaleOf(t, resolve(t.shape)), solid = list.filter((o) => o !== t && !o.cut && !o.scatter && !o.repeat).map(extent).filter((b) => b.w && !LIVING.has(b.is) && !AROUND.test(b.is)), over = (b) => { const [x, z] = within(b, p); return Math.abs(x) < b.w / 2 && Math.abs(z) < b.d / 2; };
+  return solid.some((b) => Math.min(b.w, b.d) >= 1.1 && over(b) && b.at[1] < y + 0.45 && b.at[1] + b.h > y + 0.2) || solid.some((b) => b.h < 0.4 && b.at[1] > 0.15 && Math.abs(b.at[1] + b.h - p[1]) < 0.25 && Math.min(b.w, b.d) >= 1 && over(b));
+}
+function fitIn(list) {
+  let moved = false; const all = list.filter((t) => !t.scatter && !t.repeat).map((t) => ({ t, ...extent(t) })).filter((b) => b.w && !LIVING.has(b.is)), cuts = all.filter((b) => b.t.cut), walls = all.filter((b) => !b.t.cut && !AROUND.test(b.is) && !(Array.isArray(b.t.turn) && Math.abs(Number(b.t.turn[1]) || 0) > 20));
+  const open = (p) => cuts.some((c) => { const [x, z] = within(c, p); return Math.abs(x) <= c.w / 2 + 0.02 && Math.abs(z) <= c.d / 2 + 0.02 && p[1] >= c.at[1] - 0.02 && p[1] <= c.at[1] + c.h + 0.02; });
+  for (const t of list) {
+    const is = resolve(t.shape); if (!/^(person|astronaut|being)$/.test(is) || t.on || !Array.isArray(t.at)) continue; const k = scaleOf(t, is), j0 = t.joints?.[0]; if (!(posed(t) ? j0 && j0.hips[1] < 0.75 && j0.chest[1] - j0.hips[1] > 0.25 : /sit|seat/.test(word(t.pose)))) continue;
+    const spots = copies(t), first = spots[0] || t.at, seats = () => (posed(t) ? t.joints : [joints(POSES.sit)]).flatMap((j) => LIMBS.map((n) => outward(t, j[n], k))), was = [...t.at], turned = t.turn, y0 = Number(Array.isArray(t.turn) ? t.turn[0] : t.turn) || 0;
+    const step = () => { // how far off they are, as a move
+      const base = seats(), hip = base[0], move = [0, 0, 0]; let tight = false;
+      const hold = walls.filter((b) => { const [x, z] = within(b, hip); return Math.min(b.w, b.d) >= 1.1 * Math.min(1, k) && Math.abs(x) < b.w / 2 && Math.abs(z) < b.d / 2 && b.at[1] < hip[1] + 0.45 * k && b.at[1] + b.h > hip[1] + 0.2 * k; });
+      if (hold.length) { const low = Math.min(...hold.map((b) => b.at[1])), feet = Math.min(...base.map((p) => p[1])); if (feet < low - 0.03 && Math.max(...hold.map((b) => b.at[1] + b.h)) > base[2][1] + low - feet) move[1] = low + 0.06 - feet; }
+      const pts = spots.flatMap((s) => base.map((p) => p.map((x, i) => x + s[i] - first[i])));
+      for (const b of hold) {
+        const c = Math.cos(b.yaw), s = Math.sin(b.yaw), here = pts.filter((p) => p[1] > b.at[1] - 0.05 && p[1] < b.at[1] + b.h + 0.05).map((p) => ({ p, q: within(b, p) })), half = [b.w / 2 - 0.13 * k, b.d / 2 - 0.13 * k];
+        const out = here.filter(({ p, q }) => { const over = Math.max(Math.abs(q[0]) / Math.max(half[0], 0.1), Math.abs(q[1]) / Math.max(half[1], 0.1)); return over > 1 && !open(hip.map((x, i) => x + (p[i] - x) / over)) && !open(p); }); if (!out.length) continue;
+        const go = [0, 1].map((i) => { const v = here.map(({ q }) => q[i]), a = Math.min(...v), z = Math.max(...v); if (z - a > 2 * half[i]) { tight = true; return -(a + z) / 2; } return a < -half[i] ? -half[i] - a : z > half[i] ? half[i] - z : 0; }); move[0] += c * go[0] + s * go[1]; move[2] += -s * go[0] + c * go[1];
+      }
+      for (const b of walls) { // a side made of a thin panel: nothing of them goes through to the other side
+        if (hold.includes(b) || Math.min(b.w, b.d) > 0.35 || Math.max(b.w, b.d) < 0.9 || b.h < 0.4) continue; const i = b.w < b.d ? 0 : 1, a = within(b, hip), side = Math.sign(a[i]) || 1, wide = i ? b.w : b.d, thick = (i ? b.d : b.w) / 2; let far = 0;
+        for (const p of base) { if (p[1] < b.at[1] || p[1] > b.at[1] + b.h || open(p)) continue; const q = within(b, p); if (q[i] * side > 0 || Math.abs(q[1 - i]) > wide / 2) continue; far = Math.max(far, thick + 0.08 * k - q[i] * side); }
+        if (far) { const go = [0, 0]; go[i] = side * far; const c = Math.cos(b.yaw), s = Math.sin(b.yaw); move[0] += c * go[0] + s * go[1]; move[2] += -s * go[0] + c * go[1]; }
+      }
+      return { move, tight, hold };
+    };
+    let r = step(); if (r.tight && !t.toward) { // too long for it this way round: along it, the nearer of the two ways
+      const b = r.hold.sort((a, z) => a.w * a.d - z.w * z.d)[0], along = (b.yaw * 180) / Math.PI + (b.w > b.d ? 90 : 0), off = (a) => Math.abs(((((a - y0) % 360) + 540) % 360) - 180), a = off(along) <= off(along + 180) ? along : along + 180; t.turn = Array.isArray(turned) ? [a, turned[1] || 0, turned[2] || 0] : a; r = step(); }
+    for (let i = 0; i < 4 && Math.hypot(...r.move) > 0.015; i++) { t.at = t.at.map((x, n) => (Number(x) || 0) + r.move[n]); r = step(); }
+    const by = t.at.map((x, i) => x - (Number(was[i]) || 0)); if (Math.hypot(...by) > 2.5) { t.at = was; t.turn = turned; if (turned === undefined) delete t.turn; continue; } if (Math.hypot(...by) < 0.015 && t.turn === turned) { t.at = was; continue; }
+    t.at = t.at.map((x) => Math.round(x * 100) / 100); moved = true;
+    for (const o of list) if (o !== t && Array.isArray(o.at) && !o.on && resolve(o.shape) === 'chair' && Math.hypot(o.at[0] - was[0], o.at[2] - was[2]) < 0.6) o.at = o.at.map((x, i) => Math.round(((Number(x) || 0) + by[i]) * 100) / 100); // the seat comes along
+  }
+  return moved;
+}
 function build(f) {
   const list = things(f).map((t) => ({ ...t })), said = mentions(f.caption);
   for (const t of list) {
@@ -102,7 +166,7 @@ function build(f) {
     if (resolve(t.shape) === 'being' && roleOf(t.kind) === 'child') { t.kind = 'hybrid'; t.size ??= 1.2; }
   }
   if (/\b(no one|nobody|room is empty|cell is empty|(has|have|is|are) (gone|left|vanished|disappeared))\b/i.test(f.caption || '')) for (let i = list.length; i--;) if (list[i].added) list.splice(i, 1);
-  turnTo(list, extent, false); f.things = list; const e = eye({ ...f, frame: null }), still = f.camera?.path || f.camera?.live;
+  reach(f, list); turnTo(list, extent, false); f.things = list; const e = eye({ ...f, frame: null }), still = f.camera?.path || f.camera?.live;
   for (const m of said) if (m.count > 4 && m.role && !still) muster(f, list, m, said);
   for (const m of said) { // anyone who is spoken of and missing walks on
     if (m.count > 4 && m.role) continue;
@@ -116,7 +180,7 @@ function build(f) {
     }
   }
   for (const t of list) { // nobody stands inside the furniture or behind it
-    const b = extent(t); if (!LIVING.has(b.is) || !/^(person|astronaut|being|beast)$/.test(b.is) || t.move || t.repeat || t.scatter || still || b.h > 4 || t.on || posed(t)) continue; const p = project(e, [b.at[0], b.at[1] + b.h * 0.6, b.at[2]]); if (!p || p.z > 26) continue;
+    const b = extent(t); if (!LIVING.has(b.is) || !/^(person|astronaut|being|beast)$/.test(b.is) || t.move || t.repeat || t.scatter || still || b.h > 4 || t.on || posed(t) || aboard(list, t)) continue; const p = project(e, [b.at[0], b.at[1] + b.h * 0.6, b.at[2]]); if (!p || p.z > 26) continue;
     const sat = /sit|seat/.test(word(t.pose)), all = boxes(f, t).filter((o) => blocks(o) && !(/^(chair|bed)$/.test(o.is) && Math.hypot(o.at[0] - b.at[0], o.at[2] - b.at[2]) < 0.9)), h = sat ? b.h * 0.78 : b.h; if (/down|lie/.test(word(t.pose)) || seen(e, all, b.at, h) >= 0.38) continue;
     const at = spot(f, e, all, h, b.at, t); if (at) { t.at = at.map((x) => Math.round(x * 100) / 100); if (Math.abs(p.x) < FLAT) t.turn ??= 0; }
   }
@@ -124,7 +188,7 @@ function build(f) {
     if (!human(t) || !/sit|seat/.test(word(t.pose)) || list.length > 28 || t.move) continue; const b = extent(t);
     if (!list.some((o) => { const x = o !== t && extent(o); return x && x.w && !LIVING.has(x.is) && Math.hypot(x.at[0] - b.at[0], x.at[2] - b.at[2]) < Math.max(0.55, Math.min(x.w, x.d) / 2) && x.h < 1.8; })) list.push({ shape: 'chair', ...(t.repeat ? { repeat: t.repeat } : {}), at: [b.at[0], b.at[1], b.at[2] + 0.02], turn: t.turn || 0, size: word(t.role) === 'child' ? 0.8 : 1.2, added: true });
   }
-  settleBodies(list, extent, (t) => resolve(t.shape), still, !/\bback to back|backs? (turned|to (each|one))\b/i.test(f.caption || ''));
+  const settle = () => settleBodies(list, extent, (t) => resolve(t.shape), still, !/\bback to back|backs? (turned|to (each|one))\b/i.test(f.caption || '')); settle(); if (fitIn(list)) settle();
   f.things = list; f.frame = still ? undefined : gather(f, e) || around(f, e) || framing(f, e, said); if (f.frame === 'as is') f.frame = undefined; if (!still) brighten(f); if (!f.frame) delete f.frame;
 }
 // What moves, moves through the place. A machine under way drives across the ground; when it keeps pace with

@@ -3,6 +3,7 @@
 // chapters, and brought back into view when the story touches it again.
 import { Parser } from './protocol.js';
 import { slim } from './artist.js';
+import { join } from './body.js';
 
 const cut = (v, n) => String(v ?? '').slice(0, n);
 const bytes = (() => { const known = new WeakMap(), enc = new TextEncoder(), n = (s) => enc.encode(s).length; return (m) => { if (typeof m === 'string') return n(m); if (!known.has(m)) known.set(m, n(m.content)); return known.get(m); }; })();
@@ -23,7 +24,7 @@ export function read(reply, chat = '', watching = '') {
       else if (i.name === 'figure') link({ kind: 'drawing', data: o, title: cut(o.title || 'Drawing', 60), about: j(o.caption) }, `[Drawing: ${j(o.title, o.caption)}]`);
       else if (i.name === 'feed') link(pics[String(o.title || o.cam || o.scene).toLowerCase()] = pic = { kind: 'camera', data: { ...o }, title: cut(o.title || o.cam || o.scene, 60), about: j(o.caption) }, `[Picture: ${j(o.title || o.cam, o.caption, ...(Array.isArray(o.osd) ? o.osd : []))}]`);
       else if (i.name === 'update') { // a picture that changed: the link shows it as it became
-        const { on, add, ...up } = o; if (o.photo) { const d = docs[String(on).toLowerCase()]; if (d) d.photo = o.photo; return; } const was = on ? pics[String(on).toLowerCase()] : pic; if (was) { if (Array.isArray(add)) up.things = [...(up.things || was.data.things || []), ...add].slice(-30); Object.assign(was.data, up); if (o.caption) was.about = j(o.caption); }
+        const { on, add, ...up } = o; if (o.photo) { const d = docs[String(on).toLowerCase()]; if (d) d.photo = o.photo; return; } const was = on ? pics[String(on).toLowerCase()] : pic; if (was) { if (Array.isArray(add)) up.things = join(up.things || was.data.things, add); Object.assign(was.data, up); if (o.caption) was.about = j(o.caption); }
         else if (o.caption) link({ kind: 'camera', place: cut(on || watching, 60), up: { ...up, ...(add ? { add } : {}) }, title: cut(on || watching || 'The picture', 60), about: j(o.caption) }, `[Picture: ${j(o.caption)}]`);
       }
       else if (i.name === 'evidence') link({ to: 'clue', id: cut(o.id, 50) }, `[Clue: ${j(o.title, o.detail)}]`);

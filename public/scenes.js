@@ -2,7 +2,7 @@
 // then a second pass turns it into a surveillance picture (noise, tearing, tint).
 
 import { stage } from './stage.js';
-import { compose, eye, signature, viewpoint, now } from './build.js';
+import { compose, eye, orbs, signature, viewpoint, now } from './build.js';
 import { paint, mapKey, drift, SIZE } from './air.js';
 
 const HEAD = `precision highp float;
@@ -497,7 +497,7 @@ export class SceneGL {
     if (!e || e.u) return e;
     if (!sync && this.par && !gl.getProgramParameter(e.p, this.par.COMPLETION_STATUS_KHR)) return undefined;
     if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.error('scene failed', name.slice(0, 300), gl.getShaderInfoLog(e.fs), gl.getProgramInfoLog(e.p)); return (this.prog[name] = null); }
-    e.u = {}; for (const k of ['uR', 'uT', 'uM', 'uA', 'uC', 'uP', 'uQ', 'uS', 'uV', 'uG', 'uL', 'uE', 'uW', 'uF', 'uK', 'uZ', 'uB']) e.u[k] = gl.getUniformLocation(e.p, k);
+    e.u = {}; for (const k of ['uR', 'uT', 'uM', 'uA', 'uC', 'uP', 'uQ', 'uS', 'uV', 'uG', 'uL', 'uE', 'uW', 'uF', 'uK', 'uZ', 'uB', 'uO']) e.u[k] = gl.getUniformLocation(e.p, k);
     return e;
   }
   // Composed scenes are cached by content; the last few are kept.
@@ -546,7 +546,7 @@ export class SceneGL {
       gl.useProgram(s.p);
       gl.uniform2f(s.u.uR, this.w, this.h); gl.uniform1f(s.u.uT, t % 3600); gl.uniform2f(s.u.uM, ...this.m); gl.uniform1f(s.u.uA, a); gl.uniform3f(s.u.uZ, ((L.x + 1 - 1 / L.k) / 2) * this.w, ((L.y + 1 - 1 / L.k) / 2) * this.h, 1 / L.k);
       gl.uniform3f(s.u.uC, ...hex(feed.color, feed.scene)); gl.uniform4f(s.u.uP, ...P); gl.uniform4f(s.u.uQ, this.z, ...crowd(feed));
-      if (custom) { const e = this.eyeNow = this.aim(feed, t, sync); gl.uniform3f(s.u.uE, ...e.at); gl.uniform1f(s.u.uW, sync ? feed.went || 0 : this.road.s); gl.uniform3f(s.u.uF, ...e.to); if (feed.flight && s.u.uB) { const q = feed.flight; this.ground(feed); gl.uniform1i(s.u.uG, 1); gl.uniform4f(s.u.uB, q.x, q.y, q.z, (q.h * Math.PI) / 180); } this.gain += (this.want - this.gain) * 0.06; const k = () => gl.uniform4f(s.u.uK, e.zoom, e.lamp, v === 2 ? 1 : v === 7 ? 2 : 0, this.gain); k();
+      if (custom) { const e = this.eyeNow = this.aim(feed, t, sync); gl.uniform3f(s.u.uE, ...e.at); if (s.u.uO) { const o = new Float32Array(16); orbs(feed).forEach((b, i) => o.set([...b.dir, b.r], i * 4)); gl.uniform4fv(s.u.uO, o); } gl.uniform1f(s.u.uW, sync ? feed.went || 0 : this.road.s); gl.uniform3f(s.u.uF, ...e.to); if (feed.flight && s.u.uB) { const q = feed.flight; this.ground(feed); gl.uniform1i(s.u.uG, 1); gl.uniform4f(s.u.uB, q.x, q.y, q.z, (q.h * Math.PI) / 180); } this.gain += (this.want - this.gain) * 0.06; const k = () => gl.uniform4f(s.u.uK, e.zoom, e.lamp, v === 2 ? 1 : v === 7 ? 2 : 0, this.gain); k();
         if (v !== 2 && v !== 7 && (!this.met || t - this.met > 3 || t < this.met)) { gl.drawArrays(gl.TRIANGLES, 0, 3); const first = !this.met; this.met = t || 0.01; for (let i = 0; i < (first ? 2 : 1); i++) { this.want = this.meter(); if (first) { this.gain = this.want; k(); gl.drawArrays(gl.TRIANGLES, 0, 3); } } } }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     } else { gl.clearColor(0.05, 0.055, 0.055, 1); gl.clear(gl.COLOR_BUFFER_BIT); }

@@ -4,6 +4,24 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.6.0
+
+- Cheat mode gives you things to try: six orders to click, from the DMT realm to the rings of Saturn. Type `cheat mode` again to see them again.
+- A picture shows only what is really in that place at that moment. What is inside is drawn inside, what is outside is drawn outside, and nothing is carried over from another scene. The check after each picture now also takes out what doesn't belong.
+- Correcting a full picture no longer makes its main pieces disappear, such as the desk that papers lie on.
+- Whoever sits in something is all the way inside it. No knee or foot comes through the side of a bus, a boat or a pod.
+- "Dive between the towers" really does it, every time: down an avenue, level with the windows, and up again. The arrow keys take over whenever you like.
+- Telling a craft to climb, dive or slow down works after you have steered it by hand.
+- From orbit, the night side of the Earth shows its city lights.
+- In space, everything keeps its true shape: a planet is round wherever it is in the picture. And everything has a real distance. "Up" takes you away from what you are looking at, be it a world, an asteroid, a station or a ship, and it shrinks; "down" brings you closer, and it grows. The altitude on the screen counts along.
+- Climb from a city and the sky darkens until you are in space, with the whole round Earth below you. Come down again and you are over the same place.
+- The Earth has its thin blue line of air along the edge.
+- Robots can go up and down. They lift off, hover and land, climb stairs and ramps, and come down to the ground when they drive off an edge.
+- Places work. Stairs, ramps and ladders reach the ground and end at the level they serve, platforms can be reached, and buildings have doors and can be entered.
+- No place has an end. Behind every door, corridor and lift there is a real next place, made as you get there, and if you find the way up you come out on the surface.
+- Over a city, the landmark you asked for stays in front of you until you steer.
+- The buttons under the picture can be read when the mouse is on them.
+
 ## 1.5.0
 
 - The picture now comes through all at once, finished. Until then the monitor hunts for a signal: static, tearing and blurred light that almost locks. The number shows how much of the drawing has arrived.
