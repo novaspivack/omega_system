@@ -60,6 +60,30 @@ const inward = (t, w, k = 1) => { const y = yawOf(t), at = [0, 1, 2].map((i) => 
 export const named = (list, v, not) => { const w = word(v).replace(/^(the|a|an|his|her|their) /, ''); if (!w) return null; const f = list.filter((t) => t !== not), n = (t) => [t.name, t.role, t.kind, t.shape].map(word); return f.find((t) => n(t).includes(w)) || f.find((t) => n(t).some((x) => x && x.length > 2 && (` ${x} `.includes(` ${w} `) || ` ${w} `.includes(` ${x} `)))) || null; };
 function nearest(box, p) { const c = Math.cos(box.yaw), s = Math.sin(box.yaw), x = p[0] - box.at[0], z = p[2] - box.at[2], cl = (v, h) => Math.max(-h, Math.min(h, v)); const u = cl(c * x - s * z, box.w / 2), w = cl(s * x + c * z, box.d / 2); return [box.at[0] + c * u + s * w, Math.max(box.at[1], Math.min(box.at[1] + box.h, p[1])), box.at[2] - s * u + c * w]; }
 
+// {"name","at","turn","of":[parts]} is one thing made of several, each measured from its own middle: here it is set in its
+// place, and the parts become things like all others. A plain list in the list is taken apart too.
+export function spread(list) {
+  return (Array.isArray(list) ? list : []).flatMap((g) => {
+    if (Array.isArray(g)) return spread(g); if (!g || typeof g !== 'object' || !Array.isArray(g.of)) return [g];
+    const at = n3(g.at, [0, 0, 0]).map((x, i) => (Number.isFinite(+g.at?.[i]) ? +g.at[i] : x)), y = yawOf(g), k = Number(g.scale) > 0 ? Number(g.scale) : 1, c = Math.cos(y), s = Math.sin(y), deg = (y * 180) / Math.PI, put = (p) => { const [a, b, d] = [0, 1, 2].map((i) => (+p[i] || 0) * k); return [at[0] + c * a + s * d, at[1] + b, at[2] - s * a + c * d].map((x) => Math.round(x * 1000) / 1000); };
+    const big = (v) => (k === 1 ? v : Array.isArray(v) ? v.map(big) : Number(v) ? Number(v) * k : v), parts = spread(g.of).filter((t) => t && typeof t === 'object');
+    return parts.map((t, i) => {
+      const o = { ...t }; if (!t.on) { o.at = put(Array.isArray(t.at) ? t.at : [0, 0, 0]); if (Array.isArray(t.to)) o.to = put(t.to); if (deg && !(typeof t.turn === 'string' && !Number.isFinite(+t.turn))) o.turn = Array.isArray(t.turn) ? [(+t.turn[0] || 0) + deg, ...t.turn.slice(1)] : (+t.turn || 0) + deg; }
+      if (!i && !t.on && o.at.some((x, n) => x !== at[n])) o.whole = [...at];
+      if (deg && t.repeat && Array.isArray(t.repeat.step) && !Array.isArray(t.repeat.count)) { const [a, b, d] = t.repeat.step.map(Number); o.repeat = { ...t.repeat, step: [c * a + s * d, b, -s * a + c * d] }; }
+      if (k !== 1) { if (t.size !== undefined) o.size = big(t.size); if (t.points) o.points = big(t.points); if (t.deep) o.deep = big(t.deep); }
+      if (!i && g.name && !parts.some((x) => word(x.name) === word(g.name))) o.name = g.name; for (const p of ['with', 'move', 'speed', 'range']) if (g[p] !== undefined) o[p] ??= g[p]; return o;
+    });
+  });
+}
+
+// Does it touch, hold, look at or stand on something that is not in the list (yet)?
+export function lacks(t, list) {
+  const own = (v) => { const w = word(v).replace(/^(the|his|her|their|own|my|its) /, ''); return !w || w.replace(/^(right|left) /, '') in OWN || /^((right|left) )?hands?$/.test(w); };
+  const to = [t.on, t.toward, Array.isArray(t.turn) ? t.turn[0] : t.turn, ...(posed(t) ? frames(t).flatMap((b) => ['right_hand', 'left_hand', 'right_foot', 'left_foot', 'face'].map((p) => (typeof b[p] === 'string' ? b[p] : b[p]?.to))) : [])];
+  return to.some((v) => typeof v === 'string' && !Number.isFinite(+v) && !own(v) && !named(list, v, t));
+}
+
 // "turn" may be the name of whatever they turn to; and nobody looks at something through the back of their head.
 export function turnTo(list, extent, together = true) {
   const way = (t, b) => { const at = extent({ ...t, turn: 0 }).at, x = b.at[0] - at[0], z = b.at[2] - at[2]; return Math.hypot(x, z) > 0.05 ? Math.round((Math.atan2(-x, -z) * 180) / Math.PI) : null; }, off = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
@@ -92,6 +116,7 @@ export function settleBodies(list, extent, kindOf, fixed, together) {
           const o = it.joints?.[0] || joints(posed(it) ? Object.fromEntries(Object.entries(frames(it)[0]).filter(([, v]) => Array.isArray(v))) : standing(it)), side = /^left/.test(word(g.part)) ? 'left' : 'right', [base, d] = place, q = o[/knee|foot|shoulder|hand/.test(base) ? `${side}_${base}` : base], up = unit(sub(o.chest, o.hips)), fr = square(o.face, up, [0, 0, 1]), at = base === 'head' ? add(add(add(q, o.hr, d[0]), o.hu, d[1]), o.face, d[2]) : add(add(add(q, up, d[1]), Array.isArray(frames(it)[0]?.front) ? unit(frames(it)[0].front) : fr, d[2]), cross(up, fr), d[0]);
           plain[p] = add(inward(t, outward(it, at, scaleOf(it, kindOf(it))), k), off); j = lean(plain, p, b); continue;
         }
+        if (p !== 'face' && len(off) > 0.35 && !/^(person|being|astronaut)$/.test(box.is)) { const y = yawOf(it), c = Math.cos(y), s2 = Math.sin(y), o = it.whole || box.at; plain[p] = inward(t, [o[0] + c * off[0] + s2 * off[2], o[1] + off[1], o[2] - s2 * off[0] + c * off[2]], k); j = lean(plain, p, b); continue; } // too far for a nudge: a place on the thing itself, measured from its base
         const foot = /foot/.test(p), root = j[`${s}_${foot ? 'hip' : 'shoulder'}`], from = outward(t, root, k); if (!foot && Number.isFinite(+g.height)) from[1] = box.at[1] + +g.height; let q = nearest(box, from); const gap = (Number.isFinite(+g.gap) ? +g.gap : 0) + 0.05 * k, dir = unit(sub(from, q), [0, 0, -1]); q = add(add(q, dir, gap), off); // just at the surface, on this side of it
         const a = outward(t, root, k), short = Math.hypot(...sub(q, a)) - (foot ? LEG : REACH) * k * 0.93; if (short > 0 && !shifted && !fixed && !t.repeat && !t.move) { const h = [q[0] - a[0], 0, q[2] - a[2]], l = len(h); if (l > 0.2) { t.at = add([0, 1, 2].map((n) => Number(t.at?.[n]) || 0), h, Math.min(short / l + 0.02, 0.97)).map((x) => Math.round(x * 100) / 100); shifted = true; } } // step closer, if it is out of reach
         plain[p] = inward(t, q, k); j = lean(plain, p, b);
@@ -107,4 +132,4 @@ export function settleBodies(list, extent, kindOf, fixed, together) {
 }
 // The ready-made poses, said the same way, for whoever holds something while standing in one of them.
 export function standing(t) { const p = word(t.pose); return /sit|seat/.test(p) ? { hips: [0, 0.52, 0], right_foot: [0.11, 0, 0.44], left_foot: [-0.11, 0, 0.44], right_hand: [0.13, 0.62, 0.3], left_hand: [-0.13, 0.62, 0.3] } : /raise|wave/.test(p) ? { left_hand: [-0.26, 1.5, 0.42] } : /carry/.test(p) ? { right_hand: [0.2, 1.08, 0.34], left_hand: [-0.2, 1.08, 0.34] } : {}; }
-export function asWritten(list) { return (Array.isArray(list) ? list : []).map((t) => { if (!t || typeof t !== 'object') return t; const { joints: j, rel, placed, spun, toward, ...o } = t; if (toward) o.turn = Array.isArray(o.turn) ? [toward, o.turn[1], o.turn[2]] : toward; if (rel) { o.at = rel; o.turn = spun; } return o; }); } // the description without what the page worked out
+export function asWritten(list) { return (Array.isArray(list) ? list : []).map((t) => { if (!t || typeof t !== 'object') return t; const { joints: j, rel, placed, spun, toward, whole, ...o } = t; if (toward) o.turn = Array.isArray(o.turn) ? [toward, o.turn[1], o.turn[2]] : toward; if (rel) { o.at = rel; o.turn = spun; } return o; }); } // the description without what the page worked out

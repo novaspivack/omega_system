@@ -77,20 +77,27 @@ async function turn(req, res) {
   } finally { res.end(); }
 }
 
-async function plan(req, res, who = PLANNER, system = PLANNER_PROMPT) {
+async function plan(req, res, who = PLANNER, system = PLANNER_PROMPT, live = false) { // live: the answer goes out as it is written, one JSON line for each piece
   const { brief, images } = await readBody(req);
   if (typeof brief !== 'string' || !brief.trim() || (images && !(Array.isArray(images) && images.length < 3 && images.every((x) => typeof x === 'string')))) return json(res, 400, { code: 'bad_request' });
   if (!client) return json(res, 401, { code: 'auth' });
+  const line = (o) => { if (!res.writableEnded) res.write(JSON.stringify(o) + '\n'); };
   try {
     const t0 = Date.now();
-    const msg = await client.beta.messages.stream({
+    const stream = client.beta.messages.stream({
       ...common(who), max_tokens: 16000, system, messages: [{ role: 'user', content: images?.length ? [...images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text: brief }] : brief }],
-    }).finalMessage();
-    const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    });
+    if (live) { res.on('close', () => { if (!res.writableEnded) stream.abort(); }); stream.on('text', (d) => { if (!res.headersSent) res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no' }); line({ d }); }); }
+    const msg = await stream.finalMessage(), text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
     console.log(`planner ${msg.model}  ${Date.now() - t0}ms  in ${msg.usage.input_tokens}, out ${msg.usage.output_tokens}`);
-    if (msg.stop_reason === 'refusal' || !text) return json(res, 502, { code: 'refused' });
+    const no = msg.stop_reason === 'refusal' || !text;
+    if (live && res.headersSent) { line(no ? { error: { code: 'refused' } } : { done: true }); return res.end(); }
+    if (no) return json(res, 502, { code: 'refused' });
     json(res, 200, { text });
-  } catch (err) { const e = describe(err); console.error('planner failed:', e.code, e.detail || ''); json(res, 502, e); }
+  } catch (err) {
+    if (err instanceof Anthropic.APIUserAbortError) return res.end();
+    const e = describe(err); if (res.headersSent) { console.error('artist failed:', e.code, e.detail || ''); line({ error: e }); return res.end(); }
+    console.error('planner failed:', e.code, e.detail || ''); json(res, 502, e); }
 }
 
 /* ---------- saved games: plain files, one folder each ---------- */
@@ -147,7 +154,7 @@ http.createServer(async (req, res) => {
       if (url === '/api/turn') return await turn(req, res);
       if (url === '/api/plan') return await plan(req, res);
       if (url === '/api/ask') return await plan(req, res, VOICE, NOTEBOOK_PROMPT);
-      if (url === '/api/draw') return await plan(req, res, VOICE, DRAW_PROMPT);
+      if (url === '/api/draw') return await plan(req, res, VOICE, DRAW_PROMPT, true);
       if (url === '/api/look') return await plan(req, res, VOICE, PICTURE_PROMPT);
       if (url === '/api/chapter') return await plan(req, res, VOICE, CHRONICLE_PROMPT);
       return json(res, 404, {});

@@ -24,7 +24,7 @@ There is no script and no list of right commands. Claude improvises the whole th
 
 Created by **Nova Spivack**, built with Claude.
 
-**Version 1.3.0** ([what changed](CHANGELOG.md))
+**Version 1.4.0** ([what changed](CHANGELOG.md))
 
 > **Spoilers.** This page gives nothing important away, unless you open the folded section under [Try cheat mode](#try-cheat-mode). The source does: [`public/gm-prompt.js`](public/gm-prompt.js) and [`public/director.js`](public/director.js) contain every secret in the game. Play first.
 
@@ -124,7 +124,7 @@ Omega System is a Claude **artifact**: a page that calls Claude for every reply.
 
 Anybody can open [the game's link](https://claude.ai/artifact/KMMxQcDxSNU92UaYq5ySiC) and look at the page. To play, press **Duplicate** at the top of the page and sign in to Claude, which makes your own copy. Your copy and your saved games are private to you, and the replies count towards your own plan's usage. A copy doesn't change when the original does, so make a new one to get a newer version. To take a game with you, save it to a file first.
 
-Every reply counts towards your Claude plan's usage. The replies come from Claude Sonnet, and every few turns Claude Opus quietly plans ahead in the background. When a reply has a new picture, Claude draws it in a second step, from the finished words, so the picture arrives a little after the text. Then it looks at the result and corrects it if something is missing.
+Every reply counts towards your Claude plan's usage. The replies come from Claude Sonnet, and every few turns Claude Opus quietly plans ahead in the background. When a reply has a new picture, Claude draws it in a second step, from the finished words, so the picture comes in a little after the text: first the place, then the people and things in it. Then it looks at the result and corrects it if something is missing.
 
 ### Long games
 
@@ -200,7 +200,7 @@ git pull && npm install
 | `public/saves.js` | Saving games, and moving them in and out of files |
 | `public/notebook.js` | The notebook and possessions: what they keep, how it looks, and what its assistant is told |
 | `public/scenes.js`, `public/vectors.js` | The camera feeds and displays, all drawn in code |
-| `public/artist.js` | Has Claude draw each picture from the finished words |
+| `public/artist.js` | Has Claude draw each picture from the finished words, and shows it while it is being drawn |
 | `public/build.js` | Turns a described place into a three-dimensional picture |
 | `public/body.js` | Bodies that can take any position, reach for things and hold them |
 | `public/air.js` | The world seen from the air: maps of real cities, invented ones, and open country |

@@ -4,6 +4,14 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.4.0
+
+- Pictures appear sooner. You see the place first, then the people and things in it, while the rest is still being drawn. "PICTURE STILL COMING IN" goes away when it is complete.
+- Drawing starts as soon as the last word is written, and several pictures are drawn at the same time.
+- Animals and machines hold together: a head no longer floats beside its body.
+- When two people are close together, the camera stands where you can see both.
+- One broken line in a drawing no longer means waiting for a whole new one.
+
 ## 1.3.0
 
 - Every picture is now made after the words are finished, by an artist who reads all of them first. The words appear at once, and the picture follows a little later.

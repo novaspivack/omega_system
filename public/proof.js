@@ -5,7 +5,7 @@
 import { PICTURE_GUIDE } from './gm-prompt.js';
 import { overhead } from './air.js';
 import { census } from './stage.js';
-import { asWritten } from './body.js';
+import { asWritten, spread } from './body.js';
 
 const NOT = /\b(no|not|never|without|stops?|stopped|no longer|used to|if|would|could)\b/i;
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : typeof v === 'string' ? { shape: v } : {});
@@ -55,6 +55,7 @@ export const KEYS = ['below', 'from', 'drive', 'things', 'add', 'inside', 'sky',
 export function readProof(text) {
   const s = String(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a < 0 || b <= a) return null; let o; try { o = JSON.parse(s.slice(a, b + 1)); } catch { return null; }
   const u = o?.update; if (!u || typeof u !== 'object' || Array.isArray(u)) return { wrong: o?.wrong || [], update: null }; const up = {}; for (const k of KEYS) if (u[k] !== undefined && (u[k] !== null || k === 'inside' || k === 'below')) up[k] = u[k];
+  for (const k of ['things', 'add']) if (Array.isArray(up[k])) up[k] = spread(up[k]);
   if (up.things !== undefined && !(Array.isArray(up.things) && up.things.length)) delete up.things; if (up.add !== undefined && !Array.isArray(up.add)) delete up.add;
   return { wrong: Array.isArray(o.wrong) ? o.wrong.map(String).slice(0, 12) : [], update: Object.keys(up).length ? up : null };
 }
