@@ -8,7 +8,7 @@
 
 Open the link, sign in to Claude (a free account works), turn the sound on and press **Connect**. There is nothing to install.
 
-You can also run the game [on your own computer](#run-it-on-your-own-computer), outside Claude, or [set up a copy of your own](#play-it-in-claude).
+You can also run the game [on your own computer](#run-it-on-your-own-computer), outside Claude.
 
 [![The way in](docs/images/cover.jpg)](https://claude.ai/artifact/KMMxQcDxSNU92UaYq5ySiC)
 
@@ -117,15 +117,6 @@ A great deal. There are many deeper secrets in Omega System: who is lying, what 
 Omega System is a Claude **artifact**: a page that calls Claude for every reply, on your own Claude account. There is nothing to install and no key to set up.
 
 The quickest way in is [the game's own link](https://claude.ai/artifact/KMMxQcDxSNU92UaYq5ySiC). Anybody can look at the page, but to play you need to be signed in to Claude, because the replies count towards your own plan's usage and not the sender's. A free account can play too, with lower limits.
-
-To set up a copy of your own:
-
-1. Open Claude with this repository available to it: connect the repository in a session that can read GitHub, or download it and attach the nineteen files in [`public/`](public/).
-2. Ask Claude:
-
-   > Publish the nineteen files in `public/` as one artifact called Omega System, with `index.html` as the page and the other eighteen beside it. Declare the `sample` capability, with images allowed, because the page calls Claude for every reply and lets it check the pictures, and the `downloads` capability, because it can save a game to a file. Don't tell me anything about the story: the files are full of spoilers.
-
-3. Open the artifact, turn the sound on, and press **Connect**. The first time, Claude may ask whether the page can use your account.
 
 Every reply counts towards your Claude plan's usage. The replies come from Claude Sonnet, and every few turns Claude Opus quietly plans ahead in the background. After a reply with a new picture, Claude also looks at that picture and corrects it if it doesn't show what the words say.
 
