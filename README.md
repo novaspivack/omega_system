@@ -18,11 +18,11 @@ You can also run the game [on your own computer](#run-it-on-your-own-computer), 
 
 Omega System is an open-ended game played through a terminal in your browser. There is a vast archive in front of you, live cameras, locked levels, people on the night shift and things that are not people. Nobody tells you what is going on. You explore, and you work it out.
 
-There is no script and no list of right commands. Claude improvises the whole thing as you play: every file, camera, voice and consequence. You can type anything, follow anything, and dig as deep as you like. The deep story holds together, and its details change every time, so no two games go the same way.
+There is no script and no list of right commands. Claude improvises the whole thing as you play: every file, camera, voice and consequence. You can type anything, follow anything, and dig as deep as you like. If you go somewhere nobody planned, or start a story of your own, the game makes it up around you and remembers it from then on. The deep story holds together, and its details change every time, so no two games go the same way.
 
 Created by **Nova Spivack**, built with Claude.
 
-**Version 1.0.0** ([what changed](CHANGELOG.md))
+**Version 1.1.0** ([what changed](CHANGELOG.md))
 
 > **Spoilers.** This page gives nothing important away, unless you open the folded section under [Try cheat mode](#try-cheat-mode). The source does: [`public/gm-prompt.js`](public/gm-prompt.js) and [`public/director.js`](public/director.js) contain every secret in the game. Play first.
 

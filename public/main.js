@@ -1,6 +1,6 @@
 import { aloft } from './air.js';
 import { mode, step, near, heading, cruise, restart, underWay } from './drive.js';
-import { newGame, composeTurn, composeBrief, planDue, bootText, remember, newLife, die, MOST, engage, exchange, disengage } from './director.js';
+import { newGame, composeTurn, composeBrief, planDue, bootText, remember, newLife, die, MOST, engage, exchange, disengage, invent } from './director.js';
 import { Parser } from './protocol.js';
 import { SceneGL, GL_SCENES, photograph } from './scenes.js';
 import { pointed, outline } from './stage.js';
@@ -112,6 +112,7 @@ function run(name, v) {
     case 'doc': return openTab({ kind: 'doc', data: o, title: str(o.title || 'Document', 60) });
     case 'figure': return openTab({ kind: 'figure', data: o, title: str(o.title || 'Figure', 60) });
     case 'evidence': return addEvidence(o);
+    case 'lore': if (keeping) invent(game, o); return; // the writer's own record, never shown
     case 'person': if (keeping && o.name) meet(game, o, when()); renderTalk(); return;
     case 'item': if (o.name) { if (keeping) holdItem(game, o, when()); if (!instant && !o.gone) play('metal'); out.append(noteLine(o.gone ? `- ${str(o.name, 50)}: ${typeof o.gone === 'string' ? str(o.gone, 80) : 'gone'}` : `+ you now have: ${str(o.name, 50)}${o.text ? ` (${str(o.text, 60)})` : ''}`, 'bag')); renderTalk(); badge(); } return;
     case 'checkpoint': if (!keeping || !o.name) return; life().at = { name: str(o.name, 60), node: str(o.node || game.state.node, 60) }; out.append(noteLine(`+ checkpoint: ${str(o.name, 60)}`, 'summary')); renderLife(); return;

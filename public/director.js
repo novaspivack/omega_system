@@ -1,4 +1,4 @@
-import { search, story } from './archive.js';
+import { search, story, pick } from './archive.js';
 import { report } from './drive.js';
 // Everything that makes one playthrough differ from the next, and the pacing
 // engine that nudges the game master turn by turn. No DOM in here.
@@ -443,6 +443,15 @@ export function exchange(game, move) {
 export function disengage(game) { const b = game.battle; game.battle = null; return b; }
 const battleLine = (game) => { const b = game.battle; return `BATTLE, round ${b.round + 1}: ${b.robot} has ${b.armour} of ${b.armourMax} armour, ${b.foe} has ${b.strength} of ${b.strengthMax} strength. Judge the player's move honestly and end the reply with @@battle {"move":"poor|fair|good|brilliant"}. This round they mean: ${Object.entries(odds(game)).map(([k, [h, l]]) => `${k}: ${b.foe} -${h}${h >= b.strength ? ' (beaten)' : ''}, ${b.robot} -${l}${l >= b.armour ? ' (DESTROYED)' : ''}`).join('; ')}. The page shows the numbers; you show what happens. If they get away, talk, hide or make peace, use @@battle {"end":"how"} instead`; };
 
+// What the writer has made up as the player went past the edge of the lore. Private, and as true as the lore from then on.
+export function invent(game, o) {
+  const S = (v, n) => String(v ?? '').trim().slice(0, n), name = S(o.name, 60), list = (game.lore ??= []); if (!name) return null; const i = list.findIndex((x) => x.name.toLowerCase() === name.toLowerCase()), was = i < 0 ? { name, kind: 'thing', is: '', fits: '', next: '', done: '', turn: game.turn } : list.splice(i, 1)[0]; if (i < 0 && !o.is) return null;
+  const e = { ...was, kind: S(o.kind, 20).toLowerCase() || was.kind, is: S(o.is, 500) || was.is, fits: S(o.fits, 200) || was.fits, next: S(o.next, 240) || was.next, done: o.done ? S(o.done === true ? 'finished' : o.done, 160) : was.done, last: game.turn }; list.push(e); if (list.length > 400) list.shift(); return e;
+}
+const loreLine = (x) => `${x.name} (${x.kind}${x.done ? `, over: ${x.done}` : ''}): ${x.is}${x.fits ? ` Hangs from: ${x.fits}.` : ''}${x.next && !x.done ? ` Next: ${x.next}` : ''}`;
+export const ownStory = (game) => (game.lore || []).some((x) => x.kind === 'story' && !x.done && game.turn - x.last <= 12); // a story of their own is under way
+export const inventions = (game, about, chars) => pick(game.lore || [], loreLine, about, chars);
+
 // Something to find. Rolled fresh, so it is never the thing that comes first to mind.
 const FIND = {
   'it is': ['a small device with one moving part', 'a sealed envelope', 'a tool shaped for a different hand', 'a capsule, like a pill, that is slightly warm', 'a card with holes punched in it', 'a jar with something asleep in it', 'a strip of film', 'a stone that is lighter than it should be', 'a badge for a department nobody lists', 'a weapon, or something that can be used as one', 'a toy', 'a lens', 'a cassette with a handwritten label', 'a coil that hums near metal', 'a garment', 'a page torn from the middle of something', 'a key with no teeth', 'a musical instrument', 'a lamp with no switch', 'a seed', 'a mirror that is late', 'a ticket', 'a tooth', 'a clock that counts something else'],
@@ -474,6 +483,7 @@ export function newGame() {
     fired: [],
     feed: null,
     over: false,
+    lore: [], // what was made up along the way, so it stays true
     atlas: [], // places seen, so they stay the same
     plan: null, // latest showrunner plan {text, turn, delivered}
     log: [], // [{role, content}] exactly as sent and received
@@ -520,12 +530,12 @@ export function composeTurn(game, input, boot, columns = 76) {
   if (!ask && n > 1 && (/^(help|\?|hint|what('?s| is) (going on|happening|this).*|where am i.*|what do i do.*|i don'?t (get|understand).*|(i'?m )?confused.*|huh|idk|i'?m (stuck|lost).*)$/.test(norm) || game.recent.includes(norm))) {
     nudges.push('The player may be confused. Explain plainly where they are, what they know so far and what to try next.');
   }
-  if (game.state.act === 1 && n >= 7) nudges.push('Act 1 has run long enough. Open the archive.');
+  const own = ownStory(game); if (game.state.act === 1 && n >= 7 && !own) nudges.push('Act 1 has run long enough. Open the archive.');
   if (n >= 3 && game.sinceFeed >= 3) nudges.push('It has been a while since the player saw anything. A feed, document or figure would land well now; anywhere new must be shown.');
   if (game.state.trace >= 85) nudges.push('Trace is critical. The confrontation is here.');
   else if (game.state.trace >= 50) nudges.push('Security is hunting the intruder. Show one concrete sign of it, and one way to throw them off.');
-  if (game.state.act < 3 && n >= 17) nudges.push('Take them to the basement: a live captive or the hangar, soon, unless they are busy exploring somewhere of their own choosing.');
-  if (game.state.act < 5 && n >= 60 && n % 5 === 0) nudges.push('When the path the player has chosen next touches the main story, move the arrival closer and pay off an old plant. Never pull them away from what they are exploring.');
+  if (game.state.act < 3 && n >= 17 && !own) nudges.push('Take them to the basement: a live captive or the hangar, soon, unless they are busy exploring somewhere of their own choosing.');
+  if (game.state.act < 5 && n >= 60 && n % 5 === 0 && !own) nudges.push('When the path the player has chosen next touches the main story, move the arrival closer and pay off an old plant. Never pull them away from what they are exploring.');
   if (n >= 5 && n % 6 === 5) {
     const r2 = rng(game.seed ^ (n * 7919)), of = (a) => a[Math.floor(r2() * a.length)], code = `${of(['ARV', 'XR', 'TR', 'KX', 'LV', 'QT'])}-${10 + Math.floor(r2() * 89)}${of(['', '', 'B', 'C', 'X'])}`;
     nudges.push(`Happening now on the S-4 range (daylight tests are rare, so say why if it is day): ${of(RANGE).replaceAll('CODE', code)} If it fits, a motion alert on one camera can say so in one plain line and the player can open that camera. If they are far away, leave it on the camera list for later.`);
@@ -565,6 +575,8 @@ export function composeTurn(game, input, boot, columns = 76) {
     report(game.feed),
     game.atlas?.length ? `places already shown, which stay as they were: ${game.atlas.slice(-14).map((x) => x.name).join('; ')}` : '',
     game.state.place ? `about this place: ${game.state.place}` : '',
+    game.lore?.length ? `INVENTED IN THIS GAME, private, and as true as the lore: ${inventions(game, `${text} ${game.state.node} ${game.state.goal} ${game.chat?.name || ''}`, 3600).join(' // ')}` : '',
+    own ? 'a story from outside the main one is under way: while the player follows it, it is the game, so give it people, turns and consequences and do not steer them back' : '',
     game.evidence.length ? `case file: ${game.evidence.slice(-40).map((e) => e.id).join(', ')}` : '',
     `respawns left ${life.left}, last checkpoint: ${life.at.name} (${life.at.node})`,
     powers.length ? `WHAT THE PLAYER HAS GAINED, true and working from now on, exactly as written: ${powers.map((p) => `${p.name} (${p.kind}): ${p.does}${p.limit ? ` Limit: ${p.limit}` : ''}`).join('; ')}` : '',
@@ -619,6 +631,7 @@ export function composeBrief(game) {
   return [
     'SPINE\n' + spineOf(game),
     `STATE\nturn ${game.turn}, act ${game.state.act}, clearance ${game.state.clearance}, trace ${game.state.trace}\n${game.cheat ? 'CHEAT MODE is on: the player goes where they like and nothing may stop them, so plan sights and possibilities, not obstacles.\n' : ''}writer's notes: ${game.state.notes || 'none'}\ncase file: ${game.evidence.map((e) => `${e.title} (${e.detail})`).join('; ') || 'empty'}\nrespawns left: ${game.life?.left ?? RESPAWNS}, deaths: ${game.life?.deaths || 0}\nkilled by the player: ${(game.deeds || []).map((x) => `${x.who}, turn ${x.turn}: ${x.how}`).join('; ') || 'nobody'}\ngained for good: ${(game.powers || []).filter((p) => !p.gone).map((p) => `${p.name}: ${p.does}`).join('; ') || 'nothing yet'}\npeople met: ${(game.book?.people || []).map((p) => `${p.name}, ${p.role}${p.mood ? `, ${p.mood}` : ''}`).join('; ') || 'none'}\nthings held: ${(game.book?.items || []).filter((i) => !i.gone).map((i) => i.name).join(', ') || 'none'}\nthe player's own notes and questions: ${`${game.book?.notes || ''} ${(game.book?.asks || []).slice(-6).map((a) => a.q).join(' / ')}`.trim().slice(0, 1500) || 'none'}`,
+    game.lore?.length ? `INVENTED IN THIS GAME, by the writer or the player, and canon\n${inventions(game, `${game.state.node} ${game.state.goal} ${(game.state.open || []).join(' ')}`, 6000).join('\n')}` : '',
     now > 12 && story(game, 14000) ? `THE STORY SO FAR, from the first turn\n${story(game, 14000)}` : '',
     now > 20 ? `OLD PASSAGES THAT TOUCH THE PRESENT, word for word. Threads to pick up again\n${search(game, [[`${game.state.goal} ${(game.state.open || []).join(' ')}`, 1], [`${game.state.node} ${game.chat?.name || ''}`, 0.5]], { to: now - 10, limit: 7, chars: 7000 }).map((p) => `[turn ${p.n}, ${p.node}] ${p.text}`).join('\n---\n')}` : '',
     `PREVIOUS PLAN\n${game.plan ? game.plan.text : 'none; this is the first plan'}`,

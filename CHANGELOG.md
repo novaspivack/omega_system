@@ -4,6 +4,12 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.1.0
+
+- The game now makes up new places, people and whole storylines when you go past what it already contains, fits them to the world, and remembers them.
+- A story you start yourself can be the whole game. It no longer nudges you back toward the main one while you follow it.
+- Visitors to the shared page are told how to make their own copy to play.
+
 ## 1.0.0
 
 The first release.

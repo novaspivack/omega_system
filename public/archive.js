@@ -36,6 +36,7 @@ export function read(reply, chat = '', watching = '') {
       else if (i.name === 'checkpoint') say(`[Checkpoint: ${j(o.name)}]`);
       else if (i.name === 'lifecell') say('[Found a life cell]');
       else if (i.name === 'ending') say(`[The end: ${j(o.title, o.text)}]`);
+      else if (i.name === 'lore' && o.name) hidden.push(`Invented: ${j(o.name, o.is, o.fits, o.next, o.done)}`);
       else if (i.name === 'state') { node = cut(o.node, 60); if (o.goal) say(`[Goal: ${j(o.goal)}]`); if (o.notes) hidden.push(j(o.notes)); if (o.place) hidden.push(j(o.place)); }
     }
   });
