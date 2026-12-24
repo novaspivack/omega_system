@@ -2,7 +2,7 @@
 // walls, sky, light, things) and this turns it into a ray-marched shader. Only
 // numbers, colours and names from the tables below ever reach the shader source.
 
-import { airGLSL } from './air.js';
+import { airGLSL, strayed, stands, ledge } from './air.js';
 import { figure, LOOKS, measure, posed, scaleOf, solve, upright } from './body.js';
 
 const F = (x) => { const s = String(Math.round((Number.isFinite(+x) ? +x : 0) * 1e4) / 1e4); const f = /[.e]/.test(s) ? s : `${s}.`; return f[0] === '-' ? `(${f})` : f; };
@@ -198,6 +198,7 @@ export const viewpoint = (f) => FROM[pick(FROM, f.from, '')] || {};
 
 const NOISE_DUST = { dust: 0, snow: 1, rain: 2, bubbles: 3, embers: 4, spores: 5, ash: 1 };
 
+export const matNo = (t) => matOf(t.mat, t.color)[0];
 function matOf(name, col, dflt = 'plain') { const k = pick(MATS, name, dflt), m = MATS[k]; return [m[0], color(col, color(m[1]))]; }
 
 function wearing(t) { // colours of a freely posed body, part by part; "none" is bare
@@ -288,9 +289,10 @@ export function compose(feed, HEAD, PERSON) {
     const mul = (tw ? 0.6 : 1) * (wp ? 0.7 : 1); const disp = wp ? `d.x+=${F(wp * Math.min(...box) * 0.35 / scale)}*(n3(q*${F((2.2 / Math.max(Math.min(...box), 0.05)) * scale)}+${F(id)})-.5);` : '';
     fns.push(`vec3 q${id}(vec3 p){gK=1.;${slip}${lines.join('').replace('float eb=', 'gB=')}${pre.join('')}return q;}`.replaceAll('eb', 'gB'));
     fns.push(`vec2 d${id}(vec3 p){vec3 p0=p;${endless ? '' : slip}float b=${endless || `length(p-${V(c)})-${F(bound)}`};if(b>.6)return vec2(b,0.);vec3 q=q${id}(p0);gWk=${t.stride ? '1.' : '0.'};${kit?.pre ? kit.pre(t) : ''}vec2 d=${expr};${wide ? `for(int i=1;i<=${wide};i++)for(int j=0;j<2;j++){gRo=j==0?float(i):-float(i);q=q${id}(p0);vec2 e=${expr};if(e.x<d.x)d=e;}gRo=0.;` : ''}${disp}d.x*=${F(scale * mul)}*gK;${edge.replaceAll('eb', 'gB')}return d;}`);
+    const round = around(t, f), at0 = round ? `${round === 'ring' ? 'rg' : 'mz'}(p)` : 'p'; if (round) fns.push(`vec2 e${id}(vec3 p){return d${id}(${at0});}`);
     const k = num(t.blend, 0, 6, 0), isGlass = !t.cut && matOf(t.mat, t.color, kit ? kit.mat : 'plain')[0] === 8;
     const veil = !t.cut && (pick(MATS, t.mat, '') && matOf(t.mat)[0] === 32 || t.solid === false) ? num(t.opacity, 0.15, 0.95, 0.55) : 0; if (t.ripple && ripples.length < 3) { const rp = typeof t.ripple === 'object' ? t.ripple : {}; ripples.push([c, color(rp.color || t.light, [0.6, 0.75, 1]), num(rp.speed, 0.1, 6, 1)]); }
-    calls.push(t.cut ? `r.x=max(r.x,-d${id}(p).x);` : `${veil ? `if(fract(gDi+${F((id * 0.381966) % 1)})<${F(veil)}){` : ''}${isGlass ? 'if(gG<.5){' : ''}d=d${id}(p);${k ? `{float o=r.x;r.x=smin(o,d.x,${F(k)});if(d.x<o)r.y=${F(id * 32)}+d.y;}` : `if(d.x<r.x)r=vec2(d.x,${F(id * 32)}+d.y);`}${isGlass ? '}' : ''}${veil ? '}' : ''}`);
+    calls.push(t.cut ? `r.x=max(r.x,-d${id}(p).x);` : `${veil ? `if(fract(gDi+${F((id * 0.381966) % 1)})<${F(veil)}){` : ''}${isGlass ? 'if(gG<.5){' : ''}d=${round ? 'e' : 'd'}${id}(p);${k ? `{float o=r.x;r.x=smin(o,d.x,${F(k)});if(d.x<o)r.y=${F(id * 32)}+d.y;}` : `if(d.x<r.x)r=vec2(d.x,${F(id * 32)}+d.y);`}${isGlass ? '}' : ''}${veil ? '}' : ''}`);
     if (t.cut) continue;
     const [mk, mc] = matOf(t.mat, t.color, kit ? kit.mat : 'plain'), base = t.color || !kit?.color ? mc : color(kit.color), glow = t.glow === true ? 0.7 : num(t.glow, 0, 3, mk === 18 ? 1 : t.pulse ? 0.8 : 0), lc = color(t.light, t.glow && t.color ? base : accent), heat = num(t.heat, 0, 1, kit?.heat ?? (glow ? 0.8 : 0.16)); let s = `surf(${F(mk)},q,l,${V(base)},${V(lc)},${F(glow)},${F(mk === 17 && t.light ? id + 900 : id)});gH=${F(heat)};`;
     if (shape === 'person') s = `vec3 cl=${t.color ? V(base) : `cloth(${F(ROLES[pick(ROLES, t.role, 'civilian')])})`};if(k>12.5&&k<13.5)cl=${V(color(t.skin, [0.72, 0.5, 0.38]))};else if(k>11.5&&k<12.5)cl*=.7;else if(k>13.5&&k<14.5)cl=vec3(.07,.055,.05);${posed(t) ? wearing(t) : 'else if(k>15.5)cl=vec3(.7);'}surf(${pick(MATS, t.mat, '') && matOf(t.mat)[0] >= 32 ? F(matOf(t.mat)[0]) : 'k>12.5&&k<13.5||k>21.5?0.:11.'},q,l,cl,vec3(0),0.,${F(id)});gH=k>12.5&&k<13.5?.97:.72;`;
@@ -299,18 +301,20 @@ export function compose(feed, HEAD, PERSON) {
       s += `if(k>${F(part - 0.5)}&&k<${F(+part + 0.5)}){${P}${+part === 3 ? 'gH=1.;' : ''}}`;
     }
     if (t.pulse) s += `gEm*=.1+1.3*pow(.5+.5*sin(uT*${F(num(t.pulse === true ? 0.5 : t.pulse, 0.05, 6, 0.5) * 6.283)}),2.);`;
-    mats.push(`${mats.length ? 'else ' : ''}if(i<${F(id + 0.5)}){vec3 q=q${id}(p),l=normalize(q${id}(p+n*.01)-q+1e-6);${s}}`);
+    mats.push(`${mats.length ? 'else ' : ''}if(i<${F(id + 0.5)}){vec3 q=q${id}(${at0}),l=normalize(q${id}(${at0.replace('(p)', '(p+n*.01)').replace(/^p$/, 'p+n*.01')})-q+1e-6);${s}}`);
   }
 
   // surroundings
-  const gName = word(f.ground), hasGround = gName !== 'none' && (!!f.ground || !!inside), [gk, gc] = matOf(gName === 'none' ? '' : f.ground, f.groundColor, inside ? 'concrete' : 'sand'), hills = inside ? 0 : num(f.hills, 0, 1, 0.25), water = gk === 13, soft = [5, 6, 22, 23, 24].includes(gk);
+  const rear = behind(f);
+  const level = Math.max(12, ...(Array.isArray(f.things) ? f.things : []).filter((t) => t && typeof t === 'object' && !t.on && !around(t, f)).flatMap((t) => { const e = extent(t), r = Math.hypot(e.w || 0, e.d || 0) / 2; return e.w && r < 30 && e.at[1] < 4 ? copies(t).slice(0, 40).map((p) => Math.hypot(p[0], p[2]) + r + 4) : []; }).filter((r) => r < 110)); // the ground is level as far as what stands on it, and the hills begin behind
+  const gName = word(f.ground), hasGround = gName !== 'none' && (!!f.ground || !!inside), [gk, gc] = matOf(gName === 'none' ? '' : f.ground, f.groundColor, inside ? 'concrete' : 'sand'), soft = [5, 6, 22, 23, 24].includes(gk), isle = !inside && f.flight?.fix && stands(f) ? ledge(f) : null, hills = inside || isle ? 0 : num(f.hills, 0, 1, soft || gk === 5 ? 0.25 : 0), water = gk === 13;
   let env = '', wallMat = null;
-  if (hasGround) env += `{float g=p.y;${travel ? `vec3 o=p;p.z+=uW;` : ''}${water ? 'if(g<1.2)g-=.05*sin(p.x*.9+uT*1.1)+.04*sin(p.z*1.3-uT*.8+p.x*.4)+.03*vn(p.xz*2.+uT*.5);' : soft ? 'if(g<.4)g-=.09*vn(p.xz*.8)+.025*vn(p.xz*4.);' : ''}${hills && !water ? `float a=smoothstep(12.,70.,length(${travel ? 'o' : 'p'}.xz-vec2(0,4.)));if(p.y<${F(hills * 45)}*a+1.)g-=${F(hills * 40)}*a*(vn(p.xz*.035+3.)*vn(p.xz*.021)*1.5+.12*vn(p.xz*.13));` : ''}${inside && (Array.isArray(sky.bodies) || num(sky.stars, 0, 1, 0) > 0) ? `g=max(g,box(vec3(p.x,0.,p.z-${F(vec(inside.size, 1.2, 300, [7, 3.2, 12])[2] / 2)}),${V([vec(inside.size, 1.2, 300, [7, 3.2, 12])[0] / 2 + 0.3, 1, vec(inside.size, 1.2, 300, [7, 3.2, 12])[2] / 2 + 0.8])}));` : ''}r=vec2(g${hills && !water ? '*.7' : ''},1.);${travel ? 'p=o;' : ''}}`;
+  if (hasGround) env += `{float g=p.y;${travel ? `vec3 o=p;p.z+=uW;` : ''}${water ? 'if(g<1.2)g-=.05*sin(p.x*.9+uT*1.1)+.04*sin(p.z*1.3-uT*.8+p.x*.4)+.03*vn(p.xz*2.+uT*.5);' : soft ? 'if(g<.4)g-=.09*vn(p.xz*.8)+.025*vn(p.xz*4.);' : ''}${hills && !water ? `float a=smoothstep(${F(level)},${F(level + 58)},length(${travel ? 'o' : 'p'}.xz-vec2(0,4.)));if(p.y<${F(hills * 66)}*a+1.)g-=${F(hills * 40)}*a*(vn(p.xz*.035+3.)*vn(p.xz*.021)*1.5+.12*vn(p.xz*.13));` : ''}${inside && (Array.isArray(sky.bodies) || num(sky.stars, 0, 1, 0) > 0) ? `g=max(g,box(vec3(p.x,0.,p.z-${F(vec(inside.size, 1.2, 300, [7, 3.2, 12])[2] / 2)}),${V([vec(inside.size, 1.2, 300, [7, 3.2, 12])[0] / 2 + 0.3, 1, vec(inside.size, 1.2, 300, [7, 3.2, 12])[2] / 2 + 0.8])}));` : ''}${isle && isle[2] > 300 && soft ? `if(p.z<${F(isle[1] + isle[2] - 60)}){float a=smoothstep(${F(isle[1] + isle[2] - 60)},${F(isle[1] + isle[2] - 190)},p.z);if(p.y<18.*a+1.)g=(g-11.*a*(vn(p.xz*.035+3.)*vn(p.xz*.021)*1.5+.12*vn(p.xz*.13)))*.8;}` : ''}${isle ? `g=max(g,length(p.xz-vec2(${F(isle[0])},${F(isle[1])}))-${F(isle[2])}+.12*(p.y+1.)+1.6*(vn(p.xz*.5+p.y*.3)-.5)+.5*vn(vec2(p.x+p.z,p.y)*1.7));` : ''}r=vec2(g${hills && !water ? '*.7' : ''},1.);${travel ? 'p=o;' : ''}}`;
   const isz = inside ? vec(inside.size, 1.2, 300, [7, 3.2, 12]) : [7, 3.2, 12], ish = inside ? pick({ room: 1, corridor: 1, tunnel: 1, cave: 1, dome: 1, tube: 1, hall: 1, ship: 1 }, inside.shape, 'room') : '';
   const ribbed = !!inside && (ish === 'ship' ? inside.ribs !== false : !!inside.ribs), RS = ribs(inside), beat = inside?.pulse ? (inside.pulse && typeof inside.pulse === 'object' ? inside.pulse : { rate: inside.pulse === true ? 0.5 : inside.pulse }) : null, beatC = beat ? color(beat.color ?? inside.light, accent) : accent;
   if (inside) {
     const [w, h, d] = isz, R = Math.max(w, h) / 2, org = ish === 'cave' || ish === 'ship'; wallMat = matOf(inside.mat, inside.color, ish === 'cave' ? 'rock' : ish === 'ship' ? 'organic' : 'plaster');
-    let e; if (ish === 'room' || ish === 'corridor' || ish === 'hall') e = `vec3 c=p-${V([0, h / 2, d / 2 - 0.5])};float o=max(-box(c,${V([w / 2, h / 2 + 0.01, d / 2 + 0.5])}),box(c,${V([w / 2 + 0.35, h / 2 + 0.35, d / 2 + 0.85])}));${ribbed ? `o=min(o,max(rib(p.z)-.13,-box(vec3(c.xy,0.),${V([w / 2 - Math.min(0.32, w * 0.08), h / 2 - Math.min(0.3, h * 0.09), 9])})));` : ''}`;
+    let e; if (ish === 'room' || ish === 'corridor' || ish === 'hall') e = `vec3 c=p-${V([0, h / 2, d / 2 - 0.5 - rear / 2])};float o=max(-box(c,${V([w / 2, h / 2 + 0.01, d / 2 + 0.5 + rear / 2])}),box(c,${V([w / 2 + 0.35, h / 2 + 0.35, d / 2 + 0.85 + rear / 2])}));${ribbed ? `o=min(o,max(rib(p.z)-.13,-box(vec3(c.xy,0.),${V([w / 2 - Math.min(0.32, w * 0.08), h / 2 - Math.min(0.3, h * 0.09), 9])})));` : ''}`;
     else if (ish === 'dome') e = `float l=length((p-${V([0, 0, d * 0.44])})/${V([w / 2, h, d * 0.56 + 1])})-1.;float o=max(-l,l-.06)*${F(Math.min(w / 2, h, d * 0.56 + 1) * 0.8)};`;
     else e = `float l=(length(vec2(p.x/${F(w / 2)},(p.y-${F(h * 0.42)})/${F(h * 0.58)}))-1.)*${F(Math.min(w / 2, h * 0.58) * 0.85)};${org ? `l+=${F(R * (ish === 'cave' ? 0.55 : ribbed ? 0.1 : 0.12))}*(n3(p*${F(1.6 / R)}+2.)-.5)+${F(R * (ribbed && ish !== 'cave' ? 0.03 : 0.08))}*n3(p*${F(6 / R)});l=smin(l,length(vec2(p.x,max(p.y-${F(Math.min(1.4, h * 0.36))},0.)))-${F(Math.min(w * 0.31, 3.4))},${F(Math.min(0.5, h * 0.12))});` : ''}${ribbed ? `l+=${F(Math.min(0.13 * R, RS * 0.17))}*smoothstep(${F(RS * 0.24)},${F(RS * 0.05)},rib(p.z${travel ? `+uW` : ''}));` : ish === 'cave' ? '' : `l+=${F(R * 0.06)}*smoothstep(.36,.42,abs(fract((p.z${travel ? `+uW` : ''})/${F(Math.max(R * 0.9, 1.2))})-.5));`}float o=max(max(-l,l-.4),-1e3);o=max(min(o,max(abs(p.z-${F(d)})-.15,l)),p.z-${F(d + 0.3)});`;
     env += `{${e}if(o<r.x)r=vec2(o,2.);}`; if (org) slope = Math.min(slope, ribbed ? 0.58 : 0.7);
@@ -325,15 +329,18 @@ export function compose(feed, HEAD, PERSON) {
   const fogO = f.fog && typeof f.fog === 'object' ? f.fog : { density: typeof f.fog === 'number' ? f.fog : undefined }, fogD = num(fogO.density, 0, 1, under ? 0.5 : inside ? 0.05 : 0.06), fogC = color(fogO.color, under ? low.map((x) => x + 0.012) : low), part = pick(NOISE_DUST, f.air, ''), pk = part ? NOISE_DUST[part] : -1;
   // Rain and snow stay outdoors: from inside a room they show only through a window.
   const wet = part === 'rain' || part === 'snow', grey = wet || num(sky.clouds, 0, 1, 0) > 0.6, [ok, oc] = matOf(f.outside, f.outsideColor, 'sand');
-  const out = inside ? `float outd(vec3 p){vec3 a=abs(p-${V([0, isz[1] / 2, isz[2] / 2 - 0.5])})-${V([isz[0] / 2 + 0.55, isz[1] / 2 + 0.55, isz[2] / 2 + 1.05])};return step(0.,max(a.x,max(a.y,a.z)));}` : '';
+  const out = inside ? `float outd(vec3 p){vec3 a=abs(p-${V([0, isz[1] / 2, isz[2] / 2 - 0.5 - rear / 2])})-${V([isz[0] / 2 + 0.55, isz[1] / 2 + 0.55, isz[2] / 2 + 1.05 + rear / 2])};return step(0.,max(a.x,max(a.y,a.z)));}` : '';
   if (!calls.length && !env && gName !== 'none' && !under) env = 'r=vec2(p.y,1.);';
+  const wide = hasGround && !inside && !under && !isle, range = wide && soft && !water && hills > 0; // outdoors the ground goes on to the horizon, and there are hills behind the hills
   const stars = num(sky.stars, 0, 1, bright < 0.09 && !under ? 0.6 : 0), layer = (n, p, z, g, s) => `q=e*${F(n)};o=h2(floor(q)+${F(s)});c+=step(${F(1 - p)},o)*smoothstep(${F(z)},.0,length(fract(q)-.5-(vec2(fract(o*371.),fract(o*713.))-.5)*${F(Math.max(0, 0.9 - z * 1.4))}))*mix(vec3(1.,.8,.6),vec3(.7,.85,1.),fract(o*91.))*(.12+1.25*pow(fract(o*57.),2.5))*${F(g)};`;
   const starry = stars > 0 ? `{vec3 a=abs(d);vec2 e=a.x>a.y&&a.x>a.z?d.yz/a.x:a.y>a.z?d.xz/a.y:d.xy/a.z,q;float o;${layer(70, 0.05 * stars, 0.32, 1, 3)}${stars > 0.3 ? layer(120, 0.09 * stars, 0.36, 0.9, 11) : ''}${stars > 0.75 ? layer(190, 0.14, 0.5, 0.42, 29) + `{float z=dot(d,normalize(vec3(.42,.72,-.36))),w=exp(-z*z*14.),k=fbm(d.xy*4.+d.z*3.);c+=vec3(.62,.68,.95)*w*(.05+.2*k*k);${layer(210, 0.2, 0.36, 0.8, 47).replace('c+=', 'c+=w*')}c*=1.-.45*w*smoothstep(.52,.72,fbm(d.yz*7.+d.x*5.));}` : ''}c+=.03*${F(stars)}*vec3(.7,.75,1.)*pow(fbm(d.xy*3.+d.z*2.),3.)*4.;}` : '';
-  const high = f.below && f.flight ? airGLSL(f, bright, low) : '';
+  const fixed = !!(f.below && f.flight?.fix), FARTHEST = fixed ? '1500.' : '420.', high = f.below && f.flight ? airGLSL(f, bright, low, sunD, sunC) : '';
   const src = `${HEAD}${PERSON}
-uniform vec3 uE,uF;uniform vec4 uK;uniform vec4 uO[4];uniform float uW;float gRo,gK,gB,gG,gT,gSp,gGs,gRf,gH;vec3 gAl,gEm;
+uniform vec3 uE,uF,uU;uniform vec4 uK;uniform vec4 uO[4];uniform float uW;float gRo,gK,gB,gG,gT,gSp,gGs,gRf,gH;vec3 gAl,gEm;
 ${[...lib].map((l) => LIB[l]).join('\n')}
 float gDi;
+vec3 mz(vec3 p){return vec3(p.xy,abs(p.z));}
+vec3 rg(vec3 p){vec2 q=vec2(p.x,abs(p.z));if(abs(q.x)>q.y)q=vec2(q.x<0.?-q.y:q.y,abs(q.x));return vec3(q.x,p.y,q.y);}
 ${fns.join('\n')}
 float rib(float z){float s=${F(RS)};return abs(mod(z+s*.5,s)-s*.5);}
 float beat(float z){float x=fract(uT*${F(num(beat?.rate, 0.05, 4, 0.5))}-z*.05);return smoothstep(0.,.14,x)*exp(-x*3.4)*1.6;}
@@ -416,13 +423,18 @@ vec3 shade(vec3 ro,vec3 rd,float t,float m,vec3 fw){vec3 p=ro+rd*t,n=nrm(p,.0015
  float fr=pow(1.-max(dot(n,-rd),0.),4.);if(gRf>0.){vec3 r=reflect(rd,n);c+=${inside ? '(gAl*.8+.1)*(.1+.3*smoothstep(.0,.9,r.y))' : 'sky(vec3(r.x,abs(r.y),r.z))*mix(gAl*1.2+.1,vec3(1.),fr)'}*min(gRf+fr*.6,1.)*(.4+.6*ao);}
  ${under ? 'c+=gAl*vec3(.1,.25,.25)*smoothstep(.62,.9,vn(p.xz*1.8+uT*.3)+.5*vn(p.xz*3.1-uT*.4))*max(n.y,0.)*.5;' : ''}
  return c+gEm;}
-vec2 march(vec3 ro,vec3 rd,float t0){float t=t0;vec2 h=vec2(0);for(int i=0;i<130;i++){h=map(ro+rd*t);if(h.x<.0011*t+.0004||t>420.)break;t+=min(h.x,30.)*${F(slope)};}if(t>420.||h.x>.08*t)return vec2(-1.);return vec2(t,h.y);}
+${wide ? `vec3 hzn(vec3 d){vec3 c=mix(${V(low)},${V(top)},.028);${sky.sun ? `float a=acos(clamp(dot(normalize(vec3(d.x,.012,d.z)),${V(sunD)}),-1.,1.))*57.3;c+=${V(sunC)}*.35*exp(-a*.12)*${F(bright > 0.05 ? 1 : 0.35)};` : ''}return c;}
+vec3 yon(vec3 ro,vec3 rd){vec3 s=sky(rd),hz=hzn(rd);vec2 v=normalize(rd.xz+1e-5);
+ ${range ? `for(int i=0;i<3;i++){float k=float(i),h=${F(0.012 + 0.075 * Math.max(hills, 0.12))}*(1.5-.38*k)*(vn(v*(3.1+k*2.3)+k*9.)+.35*vn(v*(11.+k*5.)+k*3.)+.12*vn(v*37.+k))-.012;if(rd.y<h)s=mix(${V(gc.map((q) => q * 0.42))}*(${F(Math.min(1, 0.06 + bright * 1.5))}),hz,.8-.17*k);}` : ''}
+ if(rd.y<-.0004){float t=min(ro.y/-rd.y,2e5);vec3 p=ro+rd*t;float a=fbm(p.xz*.011)*.6+.4*fbm(p.xz*.0023);vec3 c=${water ? `mix(${V(gc)}*.5*${F(0.1 + bright)},sky(normalize(vec3(rd.x,abs(rd.y)+.06,rd.z))),.25+.7*pow(1.-min(-rd.y,1.),5.))*(.86+.28*a)` : `${V(gc)}*(.55+.7*a)*(mix(${V(low)},${V(top)},.7)*${F(amb * 1.6)}+${V(sunC.map((q) => q * sunP * 1.25 * Math.max(0.05, sunD[1])))}+.004)`};s=mix(c,hz,1.-exp(-t*${F(0.0006 + fogD * fogD * 0.28)}));}
+ return s;}` : ''}
+vec2 march(vec3 ro,vec3 rd,float t0){float t=t0;vec2 h=vec2(0);for(int i=0;i<130;i++){h=map(ro+rd*t);if(h.x<.0011*t+.0004||t>${FARTHEST})break;t+=min(h.x,${f.flight?.fix ? '160.' : '30.'})*${F(slope)};}if(t>${FARTHEST}||h.x>.08*t)return vec2(-1.);return vec2(t,h.y);}
 vec3 air(vec3 c,vec3 rd,float t){float a=1.-exp(-t*${F(fogD * fogD * (under ? 0.35 : 0.28))});vec3 g=${V(fogC)};${sky.sun && !under ? `g+=${V(sunC)}*.12*pow(max(dot(rd,${V(sunD)}),0.),6.);` : ''}g+=uK.y*${V(fogC.map((x) => x * 0.6 + 0.012))}*exp(-t*.02);return mix(c,g,a);}
-void main(){gYaw=clamp(uM.x*.7,-.7,.7);${setup.join('')}gDi=fract(52.98292*fract(dot(floor(gl_FragCoord.xy)+5.588*mod(floor(uT*30.),64.),vec2(.06711056,.00583715))));gV=vec3(0,0,1);gPose=0.;gRaise=0.;gG=0.;vec3 ro=uE,rd,ta=uF;vec3 w=normalize(ta-ro);if(abs(w.y)>.985)ta+=vec3(0,0,length(ta-ro)*.18);cam(ro,ta,uK.x,rd);${adrift(f) ? '{vec2 u=(gl_FragCoord.xy*2.-uR)/uR.y;vec3 W=normalize(ta-ro),S=normalize(cross(vec3(0,1,0),W)),U=cross(W,S);float l=max(length(u),1e-5),a=2.*atan(l*.5/uK.x);rd=normalize(W*cos(a)+(u.x*S+u.y*U)/l*sin(a));}' : ''}gV=rd;w=normalize(ta-ro);
+void main(){gYaw=clamp(uM.x*.7,-.7,.7);${setup.join('')}gDi=fract(52.98292*fract(dot(floor(gl_FragCoord.xy)+5.588*mod(floor(uT*30.),64.),vec2(.06711056,.00583715))));gV=vec3(0,0,1);gPose=0.;gRaise=0.;gG=0.;vec3 ro=uE,rd,ta=uF,w=normalize(ta-ro);{vec2 u=(gl_FragCoord.xy*2.-uR)/uR.y;vec3 S=normalize(cross(uU,w)),U=cross(w,S);${adrift(f) ? 'float l=max(length(u),1e-5),a=2.*atan(l*.5/uK.x);rd=normalize(w*cos(a)+(u.x*S+u.y*U)/l*sin(a));' : 'rd=normalize(u.x*S+u.y*U+uK.x*w);'}}gV=rd;
  float t=.03;for(int i=0;i<30;i++){float d=map(ro+rd*t).x;if(d>.0)break;t+=max(-d,.04);}
  vec2 h=march(ro,rd,t);vec3 c,tn=vec3(1.),ad=vec3(0.);float td=h.x;
  if(h.x>0.&&h.y>31.5){float m=h.y,i=floor(m/32.);gG=1.;float o=map(ro+rd*h.x).x;gG=0.;if(o>.004*h.x+.01){vec3 s=shade(ro,rd,h.x,m,w);vec3 n=nrm(ro+rd*h.x,.003);float fr=pow(1.-abs(dot(n,rd)),3.);if(uK.z<.5){ad=s*(.3+.5*fr)+gAl*.25;tn=mix(vec3(1.),gAl*7.,.35)*(1.-.5*fr);}float q=h.x;gG=1.;h=march(ro,rd,q);td=h.x;}}
- float tt=h.x>0.?h.x:420.;c=h.x>0.?shade(ro,rd,h.x,h.y,w):${high ? '(uK.z>.5?vec3(dot(land(ro,rd),vec3(.4,.4,.2))+.02):land(ro,rd))' : '(uK.z>.5?vec3(.03):sky(rd))'};if(uK.z<.5){${high || bodies.length || sky.sun || bright < 0.05 ? 'if(h.x>0.)' : ''}c=air(c,rd,min(tt,${under ? '90.' : '260.'}));}${inside ? `float oo=h.x>0.?outd(ro+rd*tt):1.;if(uK.z<.5){${wet ? `if(h.x>0.)c=mix(c,${V(low)},oo*(1.-exp(-tt*.006)));` : ''}c*=1.-.45*oo;}` : ''}c=c*tn+ad;
+ ${fixed ? 'vec3 ld=land(ro,rd);if(h.x>gL)h.x=-1.;' : ''}float tt=h.x>0.?h.x:${fixed ? 'gL' : '420.'};c=h.x>0.?shade(ro,rd,h.x,h.y,w):${high ? '(uK.z>.5?vec3(dot(LAND,vec3(.4,.4,.2))+.02):LAND)'.replace(/LAND/g, fixed ? 'ld' : 'land(ro,rd)') : `(uK.z>.5?vec3(.03):${wide ? 'yon(ro,rd)' : 'sky(rd)'})`};if(uK.z<.5){${high || bodies.length || sky.sun || bright < 0.05 ? 'if(h.x>0.)' : ''}c=air(c,rd,min(tt,${under ? '90.' : '260.'}));${wide ? 'if(h.x>120.)c=mix(c,hzn(rd),(1.-exp(-(h.x-120.)*.0011))*.8);' : ''}}${inside ? `float oo=h.x>0.?outd(ro+rd*tt):1.;if(uK.z<.5){${wet ? `if(h.x>0.)c=mix(c,${V(low)},oo*(1.-exp(-tt*.006)));` : ''}c*=1.-.45*oo;}` : ''}c=c*tn+ad;
  ${ripples.map(([a, col, sp], j) => `if(h.x>0.&&uK.z<.5){vec3 P=ro+rd*h.x-${V(a)};float R=length(P),u=fract(R*.62-uT*${F(0.22 * sp)}),b=smoothstep(.0,.05,u)*smoothstep(.42,.3,u)*exp(-R*.2)*smoothstep(.12,.35,R),e=exp(-pow((u-.03)*26.,2.))+exp(-pow((u-.36)*26.,2.));c=mix(c,cosmos(rd+P*.05,floor(R*.62-uT*${F(0.22 * sp)})+${F(j * 7)})*1.25,b*.92);c+=${V(col)}*e*.5*exp(-R*.28)*smoothstep(.1,.3,R);}`).join('')}
  if(uK.z<.5){${lamps.map((l, j) => `{vec3 L=${V(l.at)}${l.sl ? '-vec3(0,0,uW)' : ''}-ro;float b=dot(L,rd),d=length(L-rd*b);if(b>0.&&b<tt+.4)c+=${V(l.c.map((x) => x * l.p))}*${l.fl ? `(1.-.85*step(.6,h1(floor(uT*9.)+${F(j)})))*` : l.pu ? `(.12+1.1*pow(.5+.5*sin(uT*${F(l.pu * 6.283)}),2.))*` : ''}(.0035+.012*${F(fogD)})/(d*d/(1.+b*.05)+.006);}`).join('')}}
  ${motes.map(([a, z, col, n, sp], j) => `for(int i=0;i<${n};i++){float f=float(i)+${F(j * 31)};vec3 P=${V([a[0], a[1] + z[1] / 2, a[2]])}+${V(z)}*(vec3(h1(f*3.1+1.),h1(f*5.7+2.),h1(f*9.3+3.))-.5)+${F(Math.min(...z) * 0.12)}*vec3(sin(uT*${F(0.5 * sp)}+f*2.),sin(uT*${F(0.7 * sp)}+f),cos(uT*${F(0.4 * sp)}+f*3.))-ro;float b=dot(P,rd),e=length(P-rd*b);if(b>0.&&b<tt)c+=(uK.z>.5?vec3(.5):${V(col)})*(.35+.65*pow(.5+.5*sin(uT*1.2+f*4.),2.))*.0022/(e*e/(1.+b*.03)+.0007);}`).join('')}
@@ -484,17 +496,21 @@ export function orbs(f) {
     return { ...o, dir: kept[i].slice(0, 3), dist: kept[i][3], r: Math.asin(Math.min(0.9999, girth / kept[i][3])), start: girth / Math.sin(r0) };
   });
 }
+// A room does not end at the camera's back: this much more of it lies behind. A camera fixed to the wall has the wall there.
+export function behind(f) {
+  const i = f.inside, k = word(i?.shape ?? i); if (!i || !/room|corridor|hall/.test(k) && k && k !== '[object object]' || f.camera?.outside || /cctv/.test(word(f.from)) || Number(f.travel)) return 0; const z = vec(i.size, 1.2, 300, [7, 3.2, 12]); return /corridor/.test(k) ? Math.min(z[2] * 0.6, 9) : Math.min(z[2] * 0.4, 4);
+}
 export function eye(feed) {
   const v = viewpoint(feed), c = feed.camera && typeof feed.camera === 'object' ? feed.camera : {}, ins = feed.inside, sz = ins ? vec(ins.size, 1.2, 300, [7, 3.2, 12]) : null;
   const fr = feed.frame && !c.live && !c.path ? feed.frame : {}, h = v.h ? (sz ? Math.min(v.h, sz[1] * 0.7) : v.h) : sz ? Math.min(sz[1] * (v.lens === 0 || v.lens === undefined ? 0.74 : 0.5), 6) : 1.7;
   let at = vec(fr.at || c.at, -400, 400, v.top ? [0, 60, 10] : [sz ? -Math.min(sz[0] * 0.22, 2.6) : 0, h, 0]), to = vec(fr.look || c.look, -800, 800, v.top ? [0, 0, 11] : [0, sz ? Math.min(sz[1] * 0.36, h + 1) : Math.min(h, 1.5), sz ? Math.min(sz[2] * 0.6, 14) : 12]);
-  if (sz && !c.outside) { const k = word(ins.shape ?? ins), round = /tunnel|cave|dome|tube|ship/.test(k) ? 0.6 : 0.9; at = [Math.min(sz[0] / 2 * round, Math.max(-sz[0] / 2 * round, at[0])), Math.min(sz[1] * (round < 0.8 ? 0.75 : 0.94), Math.max(0.15, at[1])), Math.min(sz[2] - 0.6, Math.max(-0.6, at[2]))]; } else if (word(feed.ground) !== 'none' && feed.ground) at[1] = Math.max(at[1], 0.35);
+  if (sz && !c.outside) { const k = word(ins.shape ?? ins), round = /tunnel|cave|dome|tube|ship/.test(k) ? 0.6 : 0.9; at = [Math.min(sz[0] / 2 * round, Math.max(-sz[0] / 2 * round, at[0])), Math.min(sz[1] * (round < 0.8 ? 0.75 : 0.94), Math.max(0.15, at[1])), Math.min(sz[2] - 0.6, Math.max(-0.6 - behind(feed), at[2]))]; } else if (word(feed.ground) !== 'none' && feed.ground) at[1] = Math.max(at[1], 0.35);
   if (Math.hypot(at[0] - to[0], at[1] - to[1], at[2] - to[2]) < 0.05) to[2] += 5;
-  const move = word(c.move) || v.move || 'still';
+  const move = word(c.move) || v.move || 'still'; if (feed.flight?.fix) ({ at, to } = strayed(feed, at, to));
   return { at, to, round: adrift(feed), zoom: num(fr.zoom ?? c.zoom, 0.6, 14, 1.5), move, lamp: num(feed.lamp, 0, 2, v.lamp || 0) };
 }
 // Everything that needs a new shader when it changes.
-export const signature = (f) => JSON.stringify([f.things, f.inside, f.ground, f.groundColor, f.outside, f.outsideColor, f.hills, f.sky, f.light, f.lamps, f.ambient, f.fog, f.air, f.underwater, f.color, f.from, f.lamp, f.travel, !!f.auto, f.below, f.flight?.h0, f.flight?.was]);
+export const signature = (f) => JSON.stringify([f.things, f.inside, f.ground, f.groundColor, f.outside, f.outsideColor, f.hills, f.sky, f.light, f.lamps, f.ambient, f.fog, f.air, f.underwater, f.color, f.from, f.lamp, f.travel, !!f.auto, f.below, f.flight?.h0, f.flight?.was, f.flight?.fix]);
 // Where solid things stand, for steering round them. Kept until the things change.
 // What a word for a thing is drawn as, or '' if it has no shape of its own; and how much room a thing takes.
 export const resolve = (v) => { const w = word(v); return w in KIT || w in SOLID || w === 'tube' || FREE.test(w) ? w : KIT[ALIAS[w]] || SOLID[ALIAS[w]] || ALIAS[w] === 'tube' ? ALIAS[w] : ''; };
@@ -524,9 +540,22 @@ export const within = (b, p) => { const x = p[0] - b.at[0], z = p[2] - b.at[2], 
 export const topAt = (b, p) => { if (b.climb) return b.low + 0.1 + (b.high - b.low - 0.1) * Math.max(0, Math.min(1, within(b, p)[1] / b.d + 0.5)); if (b.pitch) return b.high + within(b, p)[1] * Math.tan((b.pitch * Math.PI) / 180); return b.high; };
 // The highest thing to stand on at a place, no higher than "most". Null over nothing at all.
 export function floorAt(f, p, most, skip) {
-  let y = word(f.ground) === 'none' && !f.inside ? null : 0;
+  let y = word(f.ground) === 'none' && !f.inside ? null : 0; if (f.flight?.fix && stands(f)) { const [x, z, r] = ledge(f); if (Math.hypot(p[0] - x, p[2] - z) > r) y = null; }
   for (const b of footprints(f)) { if (b.of === skip || b.alive || !b.high) continue; const [x, z] = within(b, p); if (Math.abs(x) > b.w / 2 + 0.1 || Math.abs(z) > b.d / 2 + 0.1) continue; const t = topAt(b, p); if (t <= most && (y === null || t > y)) y = t; } return y;
 }
+// What closes the view ahead does so on the other sides as well: a skyline, a wood, a range of hills or a row of houses goes on
+// behind one's back. Only what there is much of: nobody sees the same statue, sign or person twice.
+const COMMON = /\b(buildings?|towers?|blocks?|houses?|skyscrapers?|facades?|trees?|pines?|palms?|forest|woods?|jungle|rocks?|cliffs?|hills?|mountains?|ridges?|mesas?|buttes?|dunes?|skyline|city|ruins?|walls?|hedges?|peaks?|spires?|stalks?|crystals?|bushes|plants?)\b/, THEIRS = /[’']s\b|\b(the (?!buildings?|towers?|blocks?|houses|trees|pines|forest|woods|rocks|cliffs?|hills|mountains?|ridges?|dunes|skyline|city|ruins)|your|my|his|her|with|sign|door|gate)/;
+export function around(t, f) {
+  if (f.inside || f.flight || f.underwater && !/rock|coral|plant|kelp/.test(word(t.shape)) || Number(f.travel) || t.slide || t.move || t.on || t.cut || t.blend || t.glow > 0.9 && !/window/.test(word(t.mat)) || word(f.ground) === 'none' || !f.ground) return ''; const is = resolve(t.shape); if (/^(person|being|astronaut|beast|craft|window|portal)$/.test(is)) return '';
+  const name = String(t.name || ''), w = word(name || t.shape), e = extent(t); if (!COMMON.test(`${w} ${word(t.shape)}`) && word(t.mat) !== 'windows' || THEIRS.test(w) || /\s\p{Lu}/u.test(name) || !e.w) return ''; if (theirs(f)) return '';
+  const cs = copies(t), sc = t.scatter ? num(t.scatter.area ?? t.scatter.radius ?? 20, 1, 800, 20) / 2 : 0, deep = Math.abs(Math.sin(e.yaw)) * e.w / 2 + Math.abs(Math.cos(e.yaw)) * e.d / 2 + sc, near = Math.min(...cs.map((p) => p[2])) - deep, far = Math.min(...cs.map((p) => Math.hypot(p[0], p[2])));
+  if (near < 1.5 || e.h < 2.5 || !(t.repeat || t.scatter || is === 'city' || e.h >= 8)) return ''; return far >= 45 && e.h >= 8 && cs.every((p) => Math.abs(p[0]) < p[2]) ? 'ring' : far >= 9 ? 'mirror' : '';
+}
+const drawnRound = new WeakMap(); // the picture already says itself what is behind the camera
+const theirs = (f) => { const l = Array.isArray(f.things) ? f.things : []; if (!drawnRound.has(l)) drawnRound.set(l, l.some((t) => t && !t.on && Array.isArray(t.at) && Number(t.at[2]) < -8 && Math.max(0, ...[t.size].flat().map(Number).filter(Number.isFinite)) >= 5)); return drawnRound.get(l); };
+// The other places where such a thing stands: [x, z, turned] of each, from its first
+export const echoes = (t, f, at) => { const k = around(t, f), [x, , z] = at; return !k ? [] : k === 'mirror' ? [[x, -z, 0]] : [[x, -z, 0], [z, x, 1], [z, -x, 1], [-z, x, 1], [-z, -x, 1]]; };
 export function footprints(f) {
   const key = Array.isArray(f.things) ? f.things : null; if (!key) return []; const live = key.some((t) => t && (t.slide || t.ride || /^(walk|approach)$/.test(word(t.move)))); if (!live && plans.has(key) && plans.get(key).n === key.length) return plans.get(key).list;
   const list = []; for (const t of key) {
@@ -536,5 +565,6 @@ export function footprints(f) {
     const flat = b[1] < 0.25; if (b[1] < 0.02 || (flat && Math.min(b[0], b[2]) < 0.2)) continue; const pitch = Array.isArray(t.turn) && w !== 'stairs' ? num(t.turn[1], -90, 90, 0) : 0, yaw = (num(Array.isArray(t.turn) ? t.turn[0] : t.turn, -720, 720, 0) * Math.PI) / 180, thin = /portal|arch|ring|frame|ribs|gate|ladder/.test(k || w), rp = t.repeat && typeof t.repeat === 'object' ? t.repeat : null, st = rp ? (Array.isArray(rp.step) ? vec(rp.step, -200, 200, [0, 0, 0]) : [0, 0, num(rp.step, -200, 200, b[2] * 1.6)]) : null, n = rp ? Math.min(30, num(Array.isArray(rp.count) ? Math.max(...rp.count.map(Number)) : rp.count, 1, 60, 5)) : 1;
     for (let i = 0; i < n; i++) list.push({ name: String(t.name || t.role || t.kind || t.shape).slice(0, 30).toLowerCase(), label: String(t.name || t.role || t.kind || t.shape).slice(0, 40), alive: /^(person|being|astronaut|beast)$/.test(k), at: st ? at.map((x, j) => x + st[j] * i) : at, w: thin ? 0.01 : b[0], d: thin ? 0.01 : b[2], low: at[1] - 0.1 + (st ? st[1] * i : 0), high: thin ? 0 : at[1] + b[1] + (st ? st[1] * i : 0), top: at[1] + b[1] + (st ? st[1] * i : 0), yaw, flat, of: t, climb: /^(stairs|ramp)$/.test(k || resolve(t.shape)), pitch: !thin && Math.abs(pitch) > 4 && Math.abs(pitch) < 50 && b[1] < 1 ? pitch : 0, room: !thin && !rp && /^(box|cylinder|dome|pyramid|craft)$/.test(k || resolve(t.shape)) && b[0] >= 3 && b[2] >= 2.5 && b[1] >= 2.4 });
   }
+  if (!f.flight) for (const b of [...list]) if (!b.alive && !b.flat) for (const [x, z, side] of echoes(b.of, f, b.at)) if (Math.hypot(x, z) < 95) list.push({ ...b, at: [x, b.at[1], z], yaw: side ? Math.PI / 2 - b.yaw : -b.yaw });
   plans.set(key, { n: key.length, list }); return list;
 }

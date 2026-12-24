@@ -79,7 +79,8 @@ vec2 being(vec3 p,float t){
   float hr=ell(k-vec3(0,.055,.035),vec3(.122,.135,.13))+.012*n3(k*vec3(90,20,90));hd=min(hd,max(hr,-(k.z+.03+max(0.,-k.y)*.2)));}
  d=smin(d,hd,.025); d+=sw;
  return (ey<d&&t<3.5)?vec2(ey*H,2.):vec2(d*H,1.);}
-void cam(vec3 ro,vec3 ta,float f,out vec3 rd){vec2 u=(gl_FragCoord.xy*2.-uR)/uR.y;vec3 w=normalize(ta-ro),s=normalize(cross(vec3(0,1,0),w)),v=cross(w,s);rd=normalize(u.x*s+u.y*v+f*w);}
+uniform vec3 uJ; // how far the player has turned their head: round, up, and tilted
+void cam(vec3 ro,vec3 ta,float f,out vec3 rd){vec2 u=(gl_FragCoord.xy*2.-uR)/uR.y;vec3 w=normalize(ta-ro);float y=atan(w.x,w.z)+uJ.x,p=asin(clamp(w.y,-1.,1.))+uJ.y;w=vec3(sin(y)*cos(p),sin(p),cos(y)*cos(p));vec3 v=vec3(-sin(y)*sin(p),cos(p),-cos(y)*sin(p)),s=cross(v,w);rd=normalize(u.x*(s*cos(uJ.z)+v*sin(uJ.z))+u.y*(v*cos(uJ.z)-s*sin(uJ.z))+f*w);}
 `;
 
 const HANGAR = HEAD + `
@@ -165,7 +166,7 @@ const PORTAL = HEAD + `
 // uP: state,world,figure
 float ring(vec3 p){vec3 q=p-vec3(0,2.7,7.);float a=atan(q.y,q.x),r=length(q.xy);float k=mod(a+PI/16.,PI/8.)-PI/16.;vec3 s=vec3(sin(k)*r,cos(k)*r-2.75,q.z);
  float d=length(vec2(r-2.6,q.z))-.2;d=min(d,box(s,vec3(.26,.34,.42))-.03);d=min(d,box(s-vec3(0,.42,0),vec3(.08,.3,.12)));return d;}
-vec2 map(vec3 p){vec2 r=vec2(p.y,1.);float w=min(8.-abs(p.x),min(12.-p.z,7.5-p.y));w+=.25*vn(p.zy*.8)*step(7.,abs(p.x));if(w<r.x)r=vec2(w,2.);float g=ring(p);
+vec2 map(vec3 p){vec2 r=vec2(p.y,1.);float w=min(min(8.-abs(p.x),p.z+9.),min(12.-p.z,7.5-p.y));w+=.25*vn(p.zy*.8)*step(7.,abs(p.x));if(w<r.x)r=vec2(w,2.);float g=ring(p);
  g=min(g,box(p-vec3(0,.12,7.),vec3(3.6,.14,1.4)));vec3 a=vec3(abs(p.x),p.yz);g=min(g,box(a-vec3(3.4,1.,7.3),vec3(.35,1.,.5))-.02);g=min(g,cap(a,vec3(3.4,1.9,7.3),vec3(2.5,3.9,7.1),.07));
  g=min(g,cap(a,vec3(3.4,.1,6.6),vec3(2.2+a.z*.1,.07,.5),.07));g=min(g,box(a-vec3(2.5,.55,2.4),vec3(.6,.55,.3))-.02);if(g<r.x)r=vec2(g,3.);return r;}
 vec3 nrm(vec3 p){vec2 e=vec2(.003,0);float d=map(p).x;return normalize(vec3(map(p+e.xyy).x,map(p+e.yxy).x,map(p+e.yyx).x)-d);}
@@ -181,7 +182,7 @@ void main(){vec3 ro=vec3(1.2+uM.x*.9,1.75+uM.y*.4,-1.1),rd;cam(ro,vec3(uM.x*.6,2
  vec3 p=ro+rd*t,n=nrm(p),v=vec3(0,2.7,6.9)-p;float dl=max(dot(n,normalize(v))*.85+.15,0.)*18./(5.+dot(v,v));vec3 al=h.y<1.5?vec3(.2)*(.6+.7*fbm(p.xz)):h.y<2.5?vec3(.2,.19,.18)*(.5+.8*fbm(p.zy*1.4+p.xx)):vec3(.24,.25,.27);
  vec3 c=al*(lc*dl*1.7+vec3(.24,.25,.29)*(max(dot(n,normalize(vec3(.3,1,-.6))),0.)+.35));
  if(h.y<1.5){vec3 r=reflect(rd,n);float k=(7.-p.z)/max(r.z,.01);vec2 q=(p+r*k).xy-vec2(0,2.7);c+=lc*.35*smoothstep(2.9,1.6,length(q))*step(0.,k)*smoothstep(.3,.7,fbm(p.xz*.8));}
- float k=(7.-ro.z)/rd.z;vec2 q=(ro+rd*k).xy-vec2(0,2.7);float R=length(q);if(k<t&&R<2.6&&on>.5){float a=atan(q.y,q.x);float w=fbm(vec2(a*1.6+uT*.4+4./(R+.4),R*1.5-uT*.9));vec3 sw=uC*(pow(w,2.)*2.4+.1)+vec3(1)*pow(w,7.)*6.;
+ float k=(7.-ro.z)/rd.z;if(k<0.)k=1e4;vec2 q=(ro+rd*k).xy-vec2(0,2.7);float R=length(q);if(k<t&&R<2.6&&on>.5){float a=atan(q.y,q.x);float w=fbm(vec2(a*1.6+uT*.4+4./(R+.4),R*1.5-uT*.9));vec3 sw=uC*(pow(w,2.)*2.4+.1)+vec3(1)*pow(w,7.)*6.;
    float ed=on<1.5?1.:smoothstep(1.5,2.65,R+.8*(w-.5));vec3 d=normalize(vec3(q*.22+rd.xy*.55+(w-.5)*.05*ed,1.));vec3 wo=world(d,q);if(uP.z>.5){vec2 fq=q*vec2(1.)+vec2(.25+.1*sin(uT*.1),2.25);float s=1.25+.06*sin(uT*.17);wo=mix(wo,vec3(.004),smoothstep(.03,-.01,man(fq/s)));}
    if(on<1.5&&h1(floor(uT*2.3))>.8)ed=.35;c=mix(wo*1.1,sw,ed);}
  if(on>.5){float gl=.035/(.03+abs(R-2.55))*step(k,t+1.);c+=lc*gl*(.6+.4*fbm(vec2(atan(q.y,q.x)*5.,uT*3.)));if(on<1.6||uA>.4){float a=atan(q.y,q.x);float bo=abs(R-2.6-(fbm(vec2(a*3.,floor(uT*12.)))-.5)*2.6*max(uA,.35));c+=uC*.012/(bo+.012)*step(.55,h1(floor(uT*12.)+floor(a*2.)));}}
@@ -231,7 +232,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-uR)/uR.y;vec2 jt=(vec2(vn(vec2(uT*1.7,2.)
 const SCAN = HEAD + `
 // uP: kind(0 being,1 craft),type
 float f(vec3 p){if(uP.x>.5)return craft(p*2.1,uP.y)/2.1;if(uP.y>3.5&&uP.y<4.5)return length(p*vec3(1,.7,1))-.5-.35*n3(p*4.+uT*.6);float H=uP.y<.5?1.:uP.y<1.5?1.75:uP.y<2.5?1.6:uP.y<3.5?1.02:1.5;return being((p+vec3(0,.72,0))*H/1.12,uP.y).x/H*1.12;}
-void main(){gYaw=0.;gPose=0.;gRaise=0.;vec2 u=(gl_FragCoord.xy*2.-uR)/uR.y;float an=uT*.35+uM.x*2.5;vec3 ro=vec3(0,0,-3.),rd=normalize(vec3(u,3.1));ro.yz=rot(-uM.y*.4)*ro.yz;rd.yz=rot(-uM.y*.4)*rd.yz;ro.xz=rot(an)*ro.xz;rd.xz=rot(an)*rd.xz;float a=0.,b=0.;
+void main(){gYaw=0.;gPose=0.;gRaise=0.;vec2 u=(gl_FragCoord.xy*2.-uR)/uR.y;float an=uT*.35+uM.x*2.5+uJ.x,ti=-uM.y*.4+uJ.y;vec3 ro=vec3(0,0,-3.),rd=normalize(vec3(u,3.1));ro.yz=rot(ti)*ro.yz;rd.yz=rot(ti)*rd.yz;ro.xz=rot(an)*ro.xz;rd.xz=rot(an)*rd.xz;float a=0.,b=0.;
  for(int i=0;i<62;i++){vec3 p=ro+rd*(1.55+(float(i)+h2(gl_FragCoord.xy+fract(uT)))*.047);float d=f(p);a+=exp(-abs(d)*75.)*.13;if(d<0.){a+=.012;float rb=uP.x<.5?abs(sin(p.y*46.))*step(-.12,p.y)*step(p.y,.28):0.;b+=exp(-abs(d+.03)*80.)*rb*.11;float sp=length(p.xz-vec2(0,.02));b+=smoothstep(.022,.008,sp)*.22*step(p.y,.4)*(1.-uP.x);if(uP.x>.5)b+=smoothstep(.16,.03,abs(length(p*vec3(1,1.6,1))-.22))*.05;else{float hh=length(p-vec3(.03,.22,-.02));b+=smoothstep(.05,.0,hh)*.2*(.6+.4*sin(uT*3.));}}}
  float ln=smoothstep(.02,.0,abs(u.y-1.1*sin(uT*.6)));vec3 c=vec3(.55,.75,.85)*a+uC*b+vec3(.4,.6,.7)*ln*.15;vec2 g=abs(fract(u*4.)-.5);c+=.035*smoothstep(.48,.5,max(g.x,g.y));c+=vec3(.01,.02,.028);gl_FragColor=vec4(c/(1.+c*.35),1.);}`;
 
@@ -477,9 +478,10 @@ function hex(v, scene) {
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+const half = (v) => Math.atan2(Math.sin(v), Math.cos(v));
 export class SceneGL {
   constructor(canvas, width = 512) {
-    this.canvas = canvas; this.w = width; this.prog = {}; this.z = 1.6; this.m = [0, 0]; this.slow = 0; this.eye = null; this.gain = 1; this.want = 1; this.met = 0; this.lens = { x: 0, y: 0, k: 1 }; this.goal = { x: 0, y: 0, k: 1 };
+    this.canvas = canvas; this.w = width; this.prog = {}; this.z = 1.6; this.m = [0, 0]; this.slow = 0; this.eye = null; this.gain = 1; this.want = 1; this.met = 0; this.lens = { x: 0, y: 0, k: 1, yaw: 0, pitch: 0, roll: 0 }; this.goal = { ...this.lens };
     const gl = this.gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
     if (!gl) { this.dead = true; return; }
     this.par = gl.getExtension('KHR_parallel_shader_compile');
@@ -511,7 +513,7 @@ export class SceneGL {
     if (!e || e.u) return e;
     if (!sync && this.par && !gl.getProgramParameter(e.p, this.par.COMPLETION_STATUS_KHR)) return undefined;
     if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.error('scene failed', name.slice(0, 300), gl.getShaderInfoLog(e.fs), gl.getProgramInfoLog(e.p)); return (this.prog[name] = null); }
-    e.u = {}; for (const k of ['uR', 'uT', 'uM', 'uA', 'uC', 'uP', 'uQ', 'uS', 'uV', 'uG', 'uL', 'uE', 'uW', 'uF', 'uK', 'uZ', 'uB', 'uO']) e.u[k] = gl.getUniformLocation(e.p, k);
+    e.u = {}; for (const k of ['uR', 'uT', 'uM', 'uA', 'uC', 'uP', 'uQ', 'uS', 'uV', 'uG', 'uL', 'uE', 'uW', 'uF', 'uK', 'uZ', 'uB', 'uO', 'uU', 'uJ']) e.u[k] = gl.getUniformLocation(e.p, k);
     return e;
   }
   // Composed scenes are cached by content; the last few are kept.
@@ -521,17 +523,33 @@ export class SceneGL {
     if (s) this.keyFor = feed; if (s && key !== old) { this.key = key; this.gain = 1; this.met = 0; const all = Object.keys(this.prog).filter((k) => k.startsWith('build:') && k !== key); while (all.length > 5) { const k = all.shift(); if (this.prog[k]) this.gl.deleteProgram(this.prog[k].p); delete this.prog[k]; } }
     return s;
   }
-  aim(feed, t, snap) {
+  aim(feed, t, snap) { return this.turned(this.stand(feed, t, snap)); }
+  // The player's own head: from where the camera points, turned round, up or down as far as they like.
+  turned(e) {
+    const L = this.lens, d = e.to.map((x, i) => x - e.at[i]), far = Math.hypot(...d) || 1; if (Math.abs(d[1] / far) > 0.985) d[2] += far * 0.18; const l = Math.hypot(...d) || 1;
+    const y0 = Math.atan2(d[0], d[2]), p0 = Math.asin(Math.max(-1, Math.min(1, d[1] / l))), y = y0 + L.yaw, p = p0 + L.pitch, sy = Math.sin(y), cy = Math.cos(y), sp = Math.sin(p), cp = Math.cos(p), f = [sy * cp, sp, cy * cp], v = [-sy * sp, cp, -cy * sp], s = [cy, 0, -sy];
+    return { ...e, to: e.at.map((x, i) => x + f[i] * l), up: v.map((x, i) => x * Math.cos(L.roll) - s[i] * Math.sin(L.roll)), yaw: y0, pitch: p0 };
+  }
+  // Whoever takes the wheel goes where they are looking: the view becomes the way ahead, and nothing on the screen jumps.
+  face(feed) {
+    const g = this.goal, L = this.lens, by = g.yaw; if (Math.abs(by) < 1e-4 && !(g.pitch && adrift(feed))) return; const a = feed.flight; if (a && !a.fix) return;
+    if (a) a.h += (by * 180) / Math.PI; else {
+      const e = eye(feed), d = e.to.map((x, i) => x - e.at[i]), free = adrift(feed), y = Math.atan2(d[0], d[2]) + by, p = Math.max(-1.35, Math.min(1.35, Math.asin(d[1] / (Math.hypot(...d) || 1)) + (free ? g.pitch : 0))), f = [Math.sin(y) * Math.cos(p) * 10, Math.sin(p) * 10, Math.cos(y) * Math.cos(p) * 10];
+      feed.camera = { ...(feed.camera || {}), zoom: e.zoom, at: [...e.at], look: e.at.map((x, i) => x + f[i]), move: 'still', live: true }; delete feed.camera.path; if (free) { L.pitch -= g.pitch; g.pitch = 0; }
+    }
+    L.yaw -= by; g.yaw = 0; if (this.eye && this.eyeFor === feed) { const e = eye(feed); this.eye.to = this.eye.at.map((x, i) => x + e.to[i] - e.at[i]); }
+  }
+  stand(feed, t, snap) {
     const path = Array.isArray(feed.camera?.path) ? feed.camera.path.filter((x) => x && typeof x === 'object').slice(0, 10) : [];
     if (path.length > 1 && !feed.camera.live) { // a recorded clip: the camera follows its points, then starts again
       if (this.clipFor !== feed) { this.clipFor = feed; this.clip0 = t; } const leg = num(feed.camera.seconds, 1, 30, 5), x = snap ? 0 : ((t - this.clip0) / leg) % (path.length - 0.4), i = Math.min(path.length - 2, Math.floor(x)), u = Math.min(1, x - i), w = u * u * (3 - 2 * u), a = eye({ ...feed, camera: path[i] }), b = eye({ ...feed, camera: path[i + 1] }), mix = (p, q) => p.map((v, j) => v + (q[j] - v) * w);
-      const at = mix(a.at, b.at), to = mix(a.to, b.to); to[0] += Math.sin(t * 1.3) * 0.03; to[1] += Math.sin(t * 1.7) * 0.03; return { at, to, zoom: a.zoom + (b.zoom - a.zoom) * w, lamp: a.lamp };
+      const at = mix(a.at, b.at), to = mix(a.to, b.to); to[0] += Math.sin(t * 1.3) * 0.03; to[1] += Math.sin(t * 1.7) * 0.03; return { at, to, zoom: a.zoom + (b.zoom - a.zoom) * w, lamp: a.lamp, round: a.round };
     }
     const g = eye(feed); if (!this.eye || snap || this.eyeFor !== feed) { this.eye = { at: [...g.at], to: [...g.to], zoom: g.zoom }; this.eyeFor = feed; }
     const e = this.eye, k = feed.camera?.live ? 0.3 : 0.035; for (let i = 0; i < 3; i++) { e.at[i] += (g.at[i] - e.at[i]) * k; e.to[i] += (g.to[i] - e.to[i]) * k; } e.zoom += (g.zoom - e.zoom) * k;
     const at = [...e.at], to = [...e.to], d = Math.hypot(to[0] - at[0], to[1] - at[1], to[2] - at[2]), s = Math.min(1, d / 10);
     if (g.move === 'drift') { at[0] += Math.sin(t * 0.13) * 0.35 * s; at[1] += Math.sin(t * 0.19) * 0.12 * s; } else if (g.move === 'handheld') { to[0] += (Math.sin(t * 1.1) + Math.sin(t * 2.3) * 0.5) * 0.012 * d; to[1] += (Math.sin(t * 1.4) + Math.sin(t * 2.9) * 0.4) * 0.01 * d; } else if (g.move === 'forward') { const f = Math.min(0.12, 0.02 * d) * (0.5 - 0.5 * Math.cos(t * 0.09)) * 1.5; for (let i = 0; i < 3; i++) at[i] += (to[i] - at[i]) * f; at[1] += Math.sin(t * 2.1) * 0.008; } else if (g.move === 'orbit') { const a = t * 0.07, x = at[0] - to[0], z = at[2] - to[2]; at[0] = to[0] + x * Math.cos(a) - z * Math.sin(a); at[2] = to[2] + x * Math.sin(a) + z * Math.cos(a); }
-    to[0] += this.m[0] * d * 0.16; to[1] += this.m[1] * d * 0.09; return { at, to, zoom: e.zoom, lamp: g.lamp };
+    to[0] += this.m[0] * d * 0.16; to[1] += this.m[1] * d * 0.09; return { at, to, zoom: e.zoom, lamp: g.lamp, round: g.round };
   }
   // The map of the ground below, as a small picture on the second texture unit. The last few are kept.
   ground(feed) {
@@ -554,13 +572,14 @@ export class SceneGL {
     const v = idx(['color', 'night', 'thermal', 'mono', 'clean', 'film', 'alien', 'sonar', 'dream'], feed.vision || view.vision, feed.scene === 'flir' ? 3 : feed.scene === 'containment' && P[2] === 2 ? 1 : 0);
     const L = this.lens; for (const q in L) L[q] += (this.goal[q] - L[q]) * (sync ? 1 : 0.16); mouse = mouse.map((q) => q / (L.k * L.k)); // looking closer casts finer rays, so nothing blurs
     this.m[0] += (mouse[0] - this.m[0]) * 0.06; this.m[1] += (mouse[1] - this.m[1]) * 0.06;
+    if (feed.scene === 'flir') { L.x = half(L.yaw) * 0.9; L.y = Math.max(-2, Math.min(2, half(L.pitch) * 1.3)); this.goal.x = L.x; this.goal.y = L.y; } // a tracker looks along its own beam: turning it slides the picture
     const target = P[1] === 2 ? -0.62 : 1.2; this.z += (target - this.z) * 0.025;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, this.w, this.h);
     if (s) {
       gl.useProgram(s.p);
       gl.uniform2f(s.u.uR, this.w, this.h); gl.uniform1f(s.u.uT, t % 3600); gl.uniform2f(s.u.uM, ...this.m); gl.uniform1f(s.u.uA, a); gl.uniform3f(s.u.uZ, ((L.x + 1 - 1 / L.k) / 2) * this.w, ((L.y + 1 - 1 / L.k) / 2) * this.h, 1 / L.k);
-      gl.uniform3f(s.u.uC, ...hex(feed.color, feed.scene)); gl.uniform4f(s.u.uP, ...P); gl.uniform4f(s.u.uQ, this.z, ...crowd(feed));
-      if (custom) { const e = this.eyeNow = this.aim(feed, t, sync); gl.uniform3f(s.u.uE, ...e.at); if (s.u.uO) { const o = new Float32Array(16); orbs(feed).forEach((b, i) => o.set([...b.dir, b.r], i * 4)); gl.uniform4fv(s.u.uO, o); } gl.uniform1f(s.u.uW, sync ? feed.went || 0 : this.road.s); gl.uniform3f(s.u.uF, ...e.to); if (feed.flight && s.u.uB) { const q = feed.flight; this.ground(feed); gl.uniform1i(s.u.uG, 1); gl.uniform4f(s.u.uB, q.x, q.y, q.z, (q.h * Math.PI) / 180); } this.gain += (this.want - this.gain) * 0.06; const k = () => gl.uniform4f(s.u.uK, e.zoom, e.lamp, v === 2 ? 1 : v === 7 ? 2 : 0, this.gain); k();
+      gl.uniform3f(s.u.uC, ...hex(feed.color, feed.scene)); gl.uniform4f(s.u.uP, ...P); gl.uniform4f(s.u.uQ, this.z, ...crowd(feed)); if (s.u.uJ) { gl.uniform3f(s.u.uJ, L.yaw, L.pitch, L.roll); this.eyeNow = this.turned({ at: [0, 1.6, 0], to: [0, 1.6, 10], zoom: 1.6, lamp: 0 }); }
+      if (custom) { const e = this.eyeNow = this.aim(feed, t, sync); gl.uniform3f(s.u.uE, ...e.at); if (s.u.uO) { const o = new Float32Array(16); orbs(feed).forEach((b, i) => o.set([...b.dir, b.r], i * 4)); gl.uniform4fv(s.u.uO, o); } gl.uniform1f(s.u.uW, sync ? feed.went || 0 : this.road.s); gl.uniform3f(s.u.uF, ...e.to); gl.uniform3f(s.u.uU, ...e.up); if (feed.flight && s.u.uB) { const q = feed.flight, [bx, by, bz, bh] = q.fix || [q.x, q.y, q.z, q.h]; this.ground(feed); gl.uniform1i(s.u.uG, 1); gl.uniform4f(s.u.uB, bx, by, bz, (bh * Math.PI) / 180); } this.gain += (this.want - this.gain) * 0.06; const k = () => gl.uniform4f(s.u.uK, e.zoom, e.lamp, v === 2 ? 1 : v === 7 ? 2 : 0, this.gain); k();
         if (v !== 2 && v !== 7 && (!this.met || t - this.met > 3 || t < this.met)) { gl.drawArrays(gl.TRIANGLES, 0, 3); const first = !this.met; this.met = t || 0.01; for (let i = 0; i < (first ? 2 : 1); i++) { this.want = this.meter(); if (first) { this.gain = this.want; k(); gl.drawArrays(gl.TRIANGLES, 0, 3); } } } }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     } else { gl.clearColor(0.05, 0.055, 0.055, 1); gl.clear(gl.COLOR_BUFFER_BIT); }

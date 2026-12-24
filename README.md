@@ -24,7 +24,7 @@ There is no script and no list of right commands. Claude improvises the whole th
 
 Created by **Nova Spivack**, built with Claude.
 
-**Version 1.8.0** ([what changed](CHANGELOG.md))
+**Version 1.9.0** ([what changed](CHANGELOG.md))
 
 > **Spoilers.** This page gives nothing important away, unless you open the folded section under [Try cheat mode](#try-cheat-mode). The source does: [`public/gm-prompt.js`](public/gm-prompt.js) and [`public/director.js`](public/director.js) contain every secret in the game. Play first.
 
@@ -159,7 +159,8 @@ tell him I'm from maintenance
 - Your **possessions**, beside the notebook, hold whatever you pick up, with what is written on it and what you have learned that it does. Try things in places they were never meant for.
 - You have three **respawns**, and wake at your last checkpoint. **Life cells**, hidden all over, give you more. Running out is not the end.
 - When a place has a machine in it, click the picture and **steer with the arrow keys**. Tell a robot to drive somewhere and it sets off by itself; any arrow key takes the wheel. Tap a key for a small move; hold it down and you gather speed, up to twice as fast. **Up** and **down** make a robot hover and land, and take a craft higher or lower, all the way into space.
-- **Look closer.** Zoom into any camera picture with the wheel, a pinch or the + and − buttons, and drag to look around. Click something to find out what it is and how far away it is, then press *Inspect it*.
+- **Look around.** Drag a picture to turn your head: all the way round, straight up at the sky, straight down at the ground. *Look ahead* brings you back.
+- **Look closer.** Zoom into any camera picture with the wheel, a pinch or the + and − buttons. Click something to find out what it is and how far away it is, then press *Inspect it*.
 - Listen. If the screen says a tone is on, it is on, quietly.
 - Not everyone you meet uses words. You can **gesture, play notes, and give or show things**.
 - **Stuck? Ask for a hint.** Press *Hint*, or type `hint`, `help me solve this` or `I'm lost`. You get one clear next step, and asking again gets you more help, up to the answer itself. Hints cost nothing and keep the big secrets.

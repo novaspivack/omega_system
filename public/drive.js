@@ -2,13 +2,13 @@
 // scene with the arrow keys or the pad; nothing here waits for the story engine.
 // The position is kept in feed.camera, so the game master sees where they stopped.
 import { adrift, eye, footprints, floorAt, orbs, topAt, within } from './build.js';
-import { enterAir, fly, nearby, bearing, SAID } from './air.js';
+import { enterAir, fly, nearby, bearing, raised, stands, SAID } from './air.js';
 export { SAID };
 
-const word = (v) => String(v ?? '').toLowerCase();
+const word = (v) => String(v ?? '').toLowerCase(), aloft = (f) => !!f.flight && !f.inside && !(f.flight.fix && stands(f)); // moving through the air over a place, not standing at its edge
 export function mode(feed) {
   if (!feed || feed.scene !== 'build' || feed.recorded) return null;
-  const d = word(feed.drive); if (d === 'false' || d === 'none') return null; if (feed.flight && !feed.inside) return 'fly';
+  const d = word(feed.drive); if (d === 'false' || d === 'none') return null; if (aloft(feed)) return 'fly';
   if (/fly|air|space|hover/.test(d)) return 'fly'; if (/swim|dive|sea|water/.test(d)) return 'swim'; if (d) return feed.underwater ? 'swim' : 'ground';
   const from = word(feed.from); return /robot|rover/.test(from) ? 'ground' : /drone/.test(from) || (/cockpit|probe|helmet/.test(from) && adrift(feed)) ? 'fly' : null;
 }
@@ -33,12 +33,18 @@ export function rush(feed, keys, dt) {
 // A robot on the ground stands on whatever is under it: it climbs stairs and ramps, comes down when it leaves an
 // edge, and can lift off, hover and land. Where its feet are is kept in the camera, next to where its eye is.
 const STEP = 0.4;
+// Drifting about in the open air: slower near things, and never through them.
+function float(feed, keys, dt) {
+  const a = feed.flight; if (!a.fix) return fly(feed, keys, dt); const was = { ...a }, gaps = () => { const p = eye(feed).at; return footprints(feed).map((b) => gapTo(b, p)); }, g0 = gaps(), out = fly(feed, keys, dt, Math.min(...g0, a.y));
+  const rise = raised(feed, a.x, a.z) + 3; if (a.y < rise) { if (rise - a.y > 6 && raised(feed, was.x, was.z) + 3 <= a.y) { a.x = was.x; a.z = was.z; } else a.y = Math.max(a.y, Math.min(rise, was.y)); }
+  const hit = () => gaps().some((g, i) => g < 1.2 && g < g0[i]); if (hit()) { const y = a.y; a.y = was.y; if (hit()) { a.x = was.x; a.z = was.z; a.y = y; if (hit()) a.y = was.y; } } return out;
+}
 function stance(feed, e) {
   const c = feed.camera || {}; if (c.live && Number.isFinite(c.feet)) return { feet: c.feet, tall: c.tall, hover: !!c.hover, v: c.v || 0 };
   const f = floorAt(feed, e.at, e.at[1] - 0.25), t = f === null ? 99 : e.at[1] - f; return t <= 2.4 ? { feet: f, tall: Math.max(0.3, t), hover: false, v: 0 } : { feet: e.at[1] - 0.9, tall: 0.9, hover: true, v: 0 };
 }
 export function step(feed, keys, dt) {
-  const kind = mode(feed), still = !(keys.ahead || keys.side || keys.rise); if (!kind || (still && !(kind === 'ground' && feed.camera?.live && feed.camera.fall))) return false; if (feed.flight && !feed.inside) return still ? false : fly(feed, keys, dt); if (kind === 'fly' && adrift(feed)) return still ? false : sail(feed, keys, dt);
+  const kind = mode(feed), still = !(keys.ahead || keys.side || keys.rise); if (!kind || (still && !(kind === 'ground' && feed.camera?.live && feed.camera.fall))) return false; if (aloft(feed)) return still ? false : float(feed, keys, dt); if (kind === 'fly' && adrift(feed)) return still ? false : sail(feed, keys, dt);
   const hard = Math.max(1, Math.abs(keys.ahead)), lifts = 2.6 * Math.max(1, Math.abs(keys.rise)), e = eye(feed), dx = e.to[0] - e.at[0], dz = e.to[2] - e.at[2], flat = Math.hypot(dx, dz) || 0.001, legs = kind === 'ground' ? stance(feed, e) : null;
   let slope = Math.max(-0.35, Math.min(0.35, (e.to[1] - e.at[1]) / Math.hypot(flat, e.to[1] - e.at[1])));
   const yaw = Math.atan2(dx, dz) + keys.side * dt * 1.15, v = (Number(feed.speed) > 0 ? Math.min(40, +feed.speed) : SPEED[kind]) * dt * keys.ahead;
@@ -109,7 +115,7 @@ function inside(b, p, pad) { const [x, z] = within(b, p); return Math.abs(x) < b
 
 // What the machine is facing and close to: {name, metres, way}
 export function near(feed) {
-  if (feed.flight && !feed.inside) { const n = nearby(feed); return n && n.metres < 1500 ? n : null; }
+  if (aloft(feed) && !feed.flight.fix) { const n = nearby(feed); return n && n.metres < 1500 ? n : null; }
   if (mode(feed) === 'fly' && adrift(feed)) { const e = eye(feed), look = turn3(e.to.map((x, i) => x - e.at[i])), o = around(feed, e.at).filter((x) => x.gap < 30 && dot3(look, x.dir) > 0.7).sort((a, b) => a.gap - b.gap)[0]; return o ? { name: o.name, label: o.label, alive: o.alive, metres: Math.round(o.gap * 10) / 10, way: way(o.name, o.alive), room: o.b.room } : null; }
   const e = eye(feed), yaw = Math.atan2(e.to[0] - e.at[0], e.to[2] - e.at[2]); let best = null;
   for (const b of footprints(feed)) {
@@ -118,7 +124,7 @@ export function near(feed) {
   }
   return best;
 }
-export const heading = (feed) => { if (feed.flight && !feed.inside) return bearing(feed); const e = eye(feed); return (Math.round((Math.atan2(e.to[0] - e.at[0], e.to[2] - e.at[2]) * 180) / Math.PI) + 360) % 360; };
+export const heading = (feed) => { if (aloft(feed)) return bearing(feed); const e = eye(feed); return (Math.round((Math.atan2(e.to[0] - e.at[0], e.to[2] - e.at[2]) * 180) / Math.PI) + 360) % 360; };
 export function report(feed) {
   if (feed?.flight) { const a = feed.flight, n = nearby(feed); return `${a.live ? 'the player has been flying the craft themselves: it' : 'the craft'} is now ${Math.round(a.y)} m up, heading ${bearing(feed)} degrees${n ? `, ${n.metres < 700 ? 'over' : `${Math.round(n.metres / 100) / 10} km from`} ${n.name}` : ''}. Carry on from there. While they order nothing new of the craft, leave "below" out. When they order it to dive, climb, slow down or go to a landmark, that happens now: give the whole "below" again with the new "height", "speed" or "at", and "between":true to fly between the towers`; }
   if (!feed?.camera?.live) return '';

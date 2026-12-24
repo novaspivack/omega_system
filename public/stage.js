@@ -2,7 +2,7 @@
 // everyone its caption mentions is there, life-size, not hidden and large enough to see.
 // It also works out what the player has clicked on.
 import { frames, joints, named, outward, posed, scaleOf, settleBodies, turnTo, upright } from './body.js';
-import { copies, eye, extent, floorAt, resolve, ROLES, now, within } from './build.js';
+import { behind, copies, echoes, eye, extent, floorAt, resolve, ROLES, now, within } from './build.js';
 import { mode } from './drive.js';
 import { aloft, sighted } from './air.js';
 
@@ -50,7 +50,7 @@ export function mentions(text) {
 /* ---------- seeing ---------- */
 const FLAT = 1.6; // the picture is this much wider than it is high
 function lensOf(e) { // axes of a view
-  const w = e.to.map((x, i) => x - e.at[i]), l = Math.hypot(...w) || 1, f = w.map((x) => x / l), h = Math.hypot(f[0], f[2]) || 0.001, s = [f[2] / h, 0, -f[0] / h], v = [f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]]; return { f, s, v };
+  const w = e.to.map((x, i) => x - e.at[i]), l = Math.hypot(...w) || 1, f = w.map((x) => x / l); if (e.up) { const u = e.up, s = [u[1] * f[2] - u[2] * f[1], u[2] * f[0] - u[0] * f[2], u[0] * f[1] - u[1] * f[0]]; return { f, s, v: u }; } const h = Math.hypot(f[0], f[2]) || 0.001, s = [f[2] / h, 0, -f[0] / h], v = [f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]]; return { f, s, v };
 }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function project(e, p) { const { f, s, v } = lensOf(e), d = p.map((x, i) => x - e.at[i]), z = dot(d, f); if (e.round) { const k = Math.hypot(...d), w = (k + z) / 2; return z < 0.1 ? null : { x: (dot(d, s) * e.zoom) / w, y: (dot(d, v) * e.zoom) / w, z }; } return z < 0.1 ? null : { x: (dot(d, s) * e.zoom) / z, y: (dot(d, v) * e.zoom) / z, z }; }
@@ -309,18 +309,19 @@ function framing(f, e, said) {
 const PLAIN = { crawler: 'creature', being: 'figure', person: 'person', unfolder: 'shifting shape', strider: 'giant walking thing', ray: 'flying creature', rover: 'robot', beast: 'animal', craft: 'craft', jelly: 'floating creature', mothership: 'enormous ship', box: 'object', ball: 'round object', cylinder: 'cylinder', cone: 'pointed shape' };
 export const nameOf = (t) => { const n = word(t.name || (human(t) && t.role) || (t.kind && !(resolve(t.shape) in { person: 1, plant: 1, city: 1 }) ? (/^(being|craft)$/.test(resolve(t.shape)) ? PLAIN[resolve(t.shape)] : t.kind) : '') || (word(t.shape) in PLAIN ? PLAIN[word(t.shape)] : t.shape)).replace(/[^a-z0-9' -]/g, ' ').trim().slice(0, 40); return n || 'object'; };
 // x and y run from -1 to 1 across the whole picture as the camera stands (e, from SceneGL.eyeNow).
+export const FAR = (e, x, y, m) => { const { f, s, v } = lensOf(e), d = f.map((q, i) => x * FLAT * s[i] + y * v[i] + e.zoom * q), l = Math.hypot(...d); return d.map((q, i) => e.at[i] + (q / l) * m); }; // the place m metres away, seen at x, y
 export function pointed(f, e, x, y) {
   const { f: w, s, v } = lensOf(e), d = [0, 1, 2].map((i) => x * FLAT * s[i] + y * v[i] + e.zoom * w[i]), l = Math.hypot(...d), far = e.at.map((p, i) => p + d[i] / l); let best = null;
   for (const t of things(f)) {
     const b = extent(t); if (!b.w || t.cut) continue; const reps = t.repeat && typeof t.repeat === 'object' ? Math.min(20, biggest(t.repeat.count) || 5) : 1, st = Array.isArray(t.repeat?.step) ? t.repeat.step.map(Number) : [0, 0, Number(t.repeat?.step) || b.d * 1.6];
-    for (let i = 0; i < reps; i++) { const at = b.at.map((p, k) => p + st[k] * i), dist = Math.hypot(...at.map((p, k) => p - e.at[k])), m = meets({ ...b, at }, e.at, far, Math.min(0.02 * dist, 0.6)); if (m === Infinity || (m === 0 && Math.max(b.w, b.d) > 6)) continue; const score = m + Math.min(Math.max(b.w, b.h, b.d), 40) * 0.12; if (!best || score < best.score) best = { score, t, metres: Math.max(0.1, m), box: { ...b, at } }; }
+    for (let i = 0; i < reps; i++) for (const [at, yaw] of [[b.at.map((p, k) => p + st[k] * i), b.yaw]].flatMap((q) => [q, ...echoes(t, f, q[0]).map(([x, z, side]) => [[x, q[0][1], z], side ? Math.PI / 2 - b.yaw : -b.yaw])])) { const dist = Math.hypot(...at.map((p, k) => p - e.at[k])), m = meets({ ...b, at, yaw }, e.at, far, Math.min(0.02 * dist, 0.6)); if (m === Infinity || (m === 0 && Math.max(b.w, b.d) > 6)) continue; const score = m + Math.min(Math.max(b.w, b.h, b.d), 40) * 0.12; if (!best || score < best.score) best = { score, t, metres: Math.max(0.1, m), box: { ...b, at, yaw } }; }
   }
   return best ? { name: nameOf(best.t), metres: best.metres, box: best.box } : surface(f, e, d.map((x) => x / l));
 }
 function surface(f, e, d) { // nothing there but the place itself
   if (f.flight && !f.inside) { const s = sighted(f, d); if (s) return { ...s, place: true }; }
   const s = f.inside && (Array.isArray(f.inside.size) ? f.inside.size.map(Number) : [7, 3.2, 12]), kind = word(f.inside?.shape || f.inside), out = f.camera?.outside || f.underwater && !s, g = word(f.ground), up = d[1] < -0.001 ? -e.at[1] / d[1] : Infinity;
-  if (s && !out && s.every(Number.isFinite)) { const t = [[up, 'floor'], [d[1] > 0.001 ? (s[1] - e.at[1]) / d[1] : Infinity, 'ceiling'], [d[0] < -0.001 ? (-s[0] / 2 - e.at[0]) / d[0] : Infinity, 'left wall'], [d[0] > 0.001 ? (s[0] / 2 - e.at[0]) / d[0] : Infinity, 'right wall'], [d[2] > 0.001 ? (s[2] - e.at[2]) / d[2] : Infinity, /tunnel|tube/.test(kind) ? 'far end' : 'back wall']].filter((x) => x[0] > 0).sort((a, b) => a[0] - b[0])[0]; return t && { name: t[1] === 'ceiling' && /cave/.test(kind) ? 'roof of the cave' : t[1], metres: t[0], place: true }; }
+  if (s && !out && s.every(Number.isFinite)) { const t = [[up, 'floor'], [d[1] > 0.001 ? (s[1] - e.at[1]) / d[1] : Infinity, 'ceiling'], [d[0] < -0.001 ? (-s[0] / 2 - e.at[0]) / d[0] : Infinity, 'left wall'], [d[0] > 0.001 ? (s[0] / 2 - e.at[0]) / d[0] : Infinity, 'right wall'], [d[2] > 0.001 ? (s[2] - e.at[2]) / d[2] : Infinity, /tunnel|tube/.test(kind) ? 'far end' : 'back wall'], [d[2] < -0.001 ? (-1 - behind(f) - e.at[2]) / d[2] : Infinity, /tunnel|tube|cave/.test(kind) ? 'way back' : 'wall behind']].filter((x) => x[0] > 0).sort((a, b) => a[0] - b[0])[0]; return t && { name: t[1] === 'ceiling' && /cave/.test(kind) ? 'roof of the cave' : t[1], metres: t[0], place: true }; }
   if (g && g !== 'none' && up < 400) return { name: /water|ocean|sea/.test(g) ? 'water' : /ice|snow/.test(g) ? 'ice' : /sand|salt|dune/.test(g) ? 'sand' : 'ground', metres: up, place: true };
   return { name: g && g !== 'none' && up < Infinity ? 'horizon' : f.underwater ? 'dark water' : f.sky && /space|star/.test(word(f.sky?.kind || f.sky)) || g === 'none' ? 'space beyond' : 'sky', metres: 0, place: true };
 }

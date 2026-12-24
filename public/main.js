@@ -3,7 +3,7 @@ import { mode, rush, near, heading, cruise, restart, underWay, called, lift, dis
 import { newGame, composeTurn, composeBrief, planDue, bootText, remember, recall, newLife, die, MOST, engage, exchange, disengage, invent } from './director.js';
 import { Parser, clip as str } from './protocol.js';
 import { SceneGL, GL_SCENES, photograph } from './scenes.js';
-import { pointed, outline } from './stage.js';
+import { pointed, outline, FAR } from './stage.js';
 import { settled, prose, proofBrief, readProof } from './proof.js';
 import { Signal } from './signal.js';
 import { join } from './body.js';
@@ -234,8 +234,8 @@ function feedView(tab) {
   if (!vec) { scr.append(ui.tl, ui.tr, ui.bl); if (tab.data.scene === 'flir') scr.append(el('div', 'hair')); } tab.ui = ui; ui.spot = el('div', 'spotbar'); ui.spot.hidden = true; view.append(scr, ui.spot, ui.under); if (wait) { waits(tab); scr.onclick = () => { if (tab.data.pending === 'failed') repaint(tab); }; } else if (!vec && !scene3d.dead) optics(tab); dress(tab);
   if (!vec && scene3d.dead) { ui.bl.textContent = 'NO CARRIER. This display needs WebGL.'; return; }
   let prev = 0; const loop = (t) => { if (active !== tab) return; raf = requestAnimationFrame(loop); if (document.hidden || t - prev < 30) return; if (wait) { cv.style.visibility = 'hidden'; prev = t; rush(null, keys, 0); hunt(tab, t); clock(ui); return; } const dt = t - prev; prev = t; const age = (t - tab.at) / 1000;
-    if (!vec) { const sec = Math.min(dt, 120) / 1000, by = tab.ok === true && age > 0.8 && cruise(tab.data, keys, sec), go = by || rush(tab.data, keys, sec); if (calm && by) for (let i = 0; i < 1500 && cruise(tab.data, keys, 0.05); i++); if (go) steer(tab); if (go !== tab.going) { tab.going = go; motor(go, mode(tab.data) || 'ground'); } }
-    if (vec) tab.hits = drawVector(cv, tab.data, age + 20, mouse, age); else { const ok = scene3d.draw(tab.data, age + 11, mouse); if (ui.sig) lock(tab, t, ok === true); ui.under.style.visibility = ui.sig && !ui.locked ? 'hidden' : ''; if (ok === true && age > 2 && scene3d.settled && !tab.data.recorded && !tab.shot && scene3d.goal.k < 1.02) still(tab, cv); marker(tab); if (ok !== tab.ok) { tab.ok = ok; ui.bl.dataset.wait = ok === 'wait' ? (ui.sig ? 'ACQUIRING PICTURE  SIGNAL 99%' : 'ACQUIRING PICTURE') : ok ? '' : 'NO PICTURE'; } if (dt < 1000) scene3d.pace(dt); clock(ui); } };
+    if (!vec) { const sec = Math.min(dt, 120) / 1000, by = tab.ok === true && age > 0.8 && cruise(tab.data, keys, sec), wheel = !by && (keys.ahead || keys.side || keys.rise) && mode(tab.data) && scene3d.face(tab.data), go = by || rush(tab.data, keys, sec); if (calm && by) for (let i = 0; i < 1500 && cruise(tab.data, keys, 0.05); i++); if (go) steer(tab); if (go !== tab.going) { tab.going = go; motor(go, mode(tab.data) || 'ground'); } }
+    if (vec) tab.hits = drawVector(cv, tab.data, age + 20, mouse, age); else { const ok = scene3d.draw(tab.data, age + 11, mouse); if (ui.sig) lock(tab, t, ok === true); ui.under.style.visibility = ui.sig && !ui.locked ? 'hidden' : ''; if (ok === true && age > 2 && scene3d.settled && !tab.data.recorded && !tab.shot && straight()) still(tab, cv); marker(tab); if (ok !== tab.ok) { tab.ok = ok; ui.bl.dataset.wait = ok === 'wait' ? (ui.sig ? 'ACQUIRING PICTURE  SIGNAL 99%' : 'ACQUIRING PICTURE') : ok ? '' : 'NO PICTURE'; } if (dt < 1000) scene3d.pace(dt); clock(ui); } };
   raf = requestAnimationFrame(loop);
 }
 // Until the picture is there the monitor shows a signal trying to get through. The number is true: how much of the drawing has come.
@@ -245,36 +245,50 @@ function lock(tab, t, there) { // the picture comes through at once, out of the 
   const ui = tab.ui; if (!ui.locked && there) ui.locked = t; const k = ui.locked ? (t - ui.locked) / 650 : 0; if (k >= 1) { ui.sig.canvas.remove(); ui.sig = null; tab.tuning = false; tab.tuned = tab.level = tab.got = 0; return; } ui.sig.draw(t / 1000, 1); ui.sig.canvas.style.opacity = (1 - k) ** 1.5;
 }
 const waits = (tab) => { if (tab.ui) tab.ui.bl.dataset.wait = tab.data.pending === 'failed' ? 'NO PICTURE. CLICK TO TRY AGAIN' : 'ACQUIRING PICTURE'; };
-// Looking closer. The wheel, a pinch or the buttons zoom; dragging looks around; a click says what a thing is.
+// Looking about. Dragging turns the head, all the way round and right over the top; the wheel, a pinch or the buttons
+// zoom; a click says what a thing is. Left alone upside down, the picture rights itself.
+const WIDE = 1.6, half = (v) => Math.atan2(Math.sin(v), Math.cos(v)); // the shape of the picture, and an angle by the shorter way
 function optics(tab) {
-  const { scr } = tab.ui, g = scene3d.goal, own = tab.data.scene === 'build', touches = new Map(); Object.assign(g, { x: 0, y: 0, k: 1 }); Object.assign(scene3d.lens, g); tab.spot = null; let moved = 0, gap = 0;
-  const keepIn = () => { g.k = clamp(g.k, 1, own ? 12 : 6); const m = Math.max(1 - 1 / g.k, own ? 0.8 : 0); g.x = clamp(g.x, -m, m); g.y = clamp(g.y, -m * (own && g.k < 1.5 ? 0.6 : 1), m * (own && g.k < 1.5 ? 0.6 : 1)); const on = g.k > 1.02 || Math.abs(g.x) + Math.abs(g.y) > 0.02; scr.classList.toggle('zoomed', on); back.hidden = !on; };
+  const { scr } = tab.ui, g = scene3d.goal, L = scene3d.lens, own = tab.data.scene === 'build', touches = new Map(); Object.assign(g, { x: 0, y: 0, k: 1, yaw: 0, pitch: 0, roll: 0 }); Object.assign(L, g); tab.spot = null; let moved = 0, gap = 0, calmly = 0;
+  const f0 = () => scene3d.eyeNow?.zoom || 1.6, base = () => scene3d.eyeNow?.pitch || 0;
+  const keepIn = () => { g.k = clamp(g.k, 1, own ? 12 : 6); const round = Math.abs(half(g.yaw)) + Math.abs(half(g.pitch)) > 0.03, on = g.k > 1.02 || round; scr.classList.toggle('zoomed', g.k > 1.02); back.hidden = !on; back.textContent = g.k > 1.02 || !round ? 'Whole picture' : 'Look ahead'; };
+  const right = () => { // the same view, told the right way up: turned half round, and tilted back
+    const b = base(), by = b + g.pitch - half(b + g.pitch); g.pitch -= by; L.pitch -= by; if (Math.abs(b + g.pitch) <= Math.PI / 2 + 1e-6) return;
+    const low = b + g.pitch < 0 ? 2 * Math.PI : 0; for (const o of [g, L]) { o.yaw += Math.PI; o.pitch = Math.PI - low - 2 * b - o.pitch; } L.roll += L.roll > 0 ? -Math.PI : Math.PI;
+  };
+  const rest = () => { clearTimeout(calmly); calmly = setTimeout(() => { if (active === tab && !touches.size) { right(); keepIn(); } }, 1100); };
+  const turn = (ax, ay) => { const c = Math.cos(base() + g.pitch); g.yaw += ax / (Math.sign(c || 1) * Math.max(Math.abs(c), 0.35)); g.pitch += ay; keepIn(); rest(); };
+  const face = (to) => { right(); const n = Math.round((L.yaw - to.yaw) / (2 * Math.PI)) * 2 * Math.PI; g.yaw = to.yaw + n; g.pitch = to.pitch; keepIn(); }; // by the shortest way
+  tab.face = (p) => { const e = scene3d.eyeNow, d = p.map((x, i) => x - e.at[i]), l = Math.hypot(...d) || 1; face({ yaw: Math.atan2(d[0], d[2]) - e.yaw, pitch: Math.asin(d[1] / l) - e.pitch }); };
   const at = (e) => { const b = scr.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2]; };
-  const zoom = (f, p = [0, 0]) => { const k = clamp(g.k * f, 1, own ? 12 : 6); g.x += p[0] / g.k - p[0] / k; g.y += p[1] / g.k - p[1] / k; g.k = k; if (k <= 1) { g.x *= 0.5; g.y *= 0.5; } keepIn(); };
+  const zoom = (f, p = [0, 0]) => { const k = clamp(g.k * f, 1, own ? 12 : 6), a = (q, z) => Math.atan(q / (f0() * z)); if (k > g.k) turn(a(p[0] * WIDE, g.k) - a(p[0] * WIDE, k), a(p[1], g.k) - a(p[1], k)); g.k = k; keepIn(); }; // what is under the finger stays under it
   const box = el('div', 'optics'), b = (t, name, f) => { const x = el('button', '', t); x.type = 'button'; x.setAttribute('aria-label', name); x.title = name; x.onclick = f; box.append(x); return x; };
-  b('−', 'Zoom out', () => zoom(1 / 1.6)); b('+', 'Zoom in', () => zoom(1.6)); const back = b('Whole picture', 'Show the whole picture', () => { Object.assign(g, { x: 0, y: 0, k: 1 }); keepIn(); }); box.onpointerdown = (e) => e.stopPropagation(); scr.append(box); keepIn(); tab.zoom = zoom; tab.keepIn = keepIn;
+  b('−', 'Zoom out', () => zoom(1 / 1.6)); b('+', 'Zoom in', () => zoom(1.6)); const back = b('Whole picture', 'Show the whole picture', () => { g.k = 1; face({ yaw: 0, pitch: 0 }); }); box.onpointerdown = (e) => e.stopPropagation(); scr.append(box); keepIn(); tab.zoom = zoom; tab.keepIn = keepIn;
   scr.addEventListener('wheel', (e) => { if (e.deltaY > 0 && g.k <= 1.001) return; e.preventDefault(); zoom(Math.exp(-clamp(e.deltaY, -60, 60) * 0.008), at(e)); }, { passive: false });
   scr.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 1) moved = 0; gap = 0; });
   scr.addEventListener('pointermove', (e) => {
     const p = touches.get(e.pointerId); if (!p) return; const r = scr.getBoundingClientRect(), dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.abs(dx) + Math.abs(dy); touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (touches.size === 2) { const [a, c] = [...touches.values()], d = Math.hypot(a[0] - c[0], a[1] - c[1]); if (gap) zoom(d / gap, at({ clientX: (a[0] + c[0]) / 2, clientY: (a[1] + c[1]) / 2 })); gap = d; return; }
-    if (moved > 5) { if (!scr.hasPointerCapture(e.pointerId)) scr.setPointerCapture(e.pointerId); g.x -= (dx / r.width) * 2 / g.k; g.y += (dy / r.height) * 2 / g.k; keepIn(); }
+    if (moved > 5) { if (!scr.hasPointerCapture(e.pointerId)) scr.setPointerCapture(e.pointerId); turn((-dx / r.width) * 2 * WIDE / (f0() * g.k), (dy / r.height) * 2 / (f0() * g.k)); }
   });
-  const up = (e) => { const one = touches.size === 1 && touches.delete(e.pointerId); touches.delete(e.pointerId); gap = 0; if (one && e.type === 'pointerup' && moved <= 5) look(tab, at(e)); }; scr.addEventListener('pointerup', up); scr.addEventListener('pointercancel', up);
+  const up = (e) => { const one = touches.size === 1 && touches.delete(e.pointerId); touches.delete(e.pointerId); gap = 0; rest(); if (one && e.type === 'pointerup' && moved <= 5) look(tab, at(e)); }; scr.addEventListener('pointerup', up); scr.addEventListener('pointercancel', up);
   scr.addEventListener('dblclick', (e) => zoom(2, at(e)));
-  scr.addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; const pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (e.key === '+' || e.key === '=') zoom(1.4); else if (e.key === '-') zoom(1 / 1.4); else if (e.key === '0') back.click(); else if (e.key === 'Enter' && e.target === scr) look(tab, [0, 0]); else if (pan && !mode(tab.data)) { g.x += (pan[0] * 0.2) / g.k; g.y += (pan[1] * 0.2) / g.k; keepIn(); } else return; e.preventDefault(); });
+  scr.addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; const pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (e.key === '+' || e.key === '=') zoom(1.4); else if (e.key === '-') zoom(1 / 1.4); else if (e.key === '0') back.click(); else if (e.key === 'Enter' && e.target === scr) look(tab, [0, 0]); else if (pan && !mode(tab.data)) { turn((pan[0] * 0.3) / g.k, (pan[1] * 0.22) / g.k); } else return; e.preventDefault(); });
 }
 function look(tab, [mx, my]) { // what did they click on?
   const { ui, data: d } = tab, l = scene3d.lens, x = l.x + mx / l.k, y = l.y + my / l.k, hit = d.scene === 'build' && scene3d.eyeNow ? pointed(d, scene3d.eyeNow, x, y) : null, here = str(d.cam || d.title || d.scene, 40);
-  const part = `${y > 0.3 ? 'top' : y < -0.3 ? 'bottom' : ''} ${x < -0.3 ? 'left' : x > 0.3 ? 'right' : ''}`.trim().replace(/^(left|right)$/, '$1 side') || 'middle', name = hit ? hit.name.replace(/^the /, '') : `the ${part} of the picture`, far = hit ? hit.metres : 0;
-  tab.spot = { x, y, box: hit?.box }; ui.mark ??= ui.scr.appendChild(el('div', 'mark')); const b = (t, f) => { const q = el('button', '', t); q.type = 'button'; q.onclick = f; return q; };
+  const e = scene3d.eyeNow, there = e && !solid(d) ? FAR(e, x, y, hit?.metres > 0 ? Math.min(hit.metres, 300) : 60) : null, v = there ? there.map((q, i) => q - e.at[i]) : [0, 0, 1], up = Math.asin(v[1] / (Math.hypot(...v) || 1)), side = there ? half(Math.atan2(v[0], v[2]) - e.yaw) : 0;
+  const part = !straight() && up > 1 ? 'what is straight above' : !straight() && up < -1 ? 'what is straight below' : Math.abs(side) > 2.2 ? 'what is behind the camera' : Math.abs(side) > 0.95 ? `what is to the ${side < 0 ? 'left' : 'right'}, outside the picture` : `the ${`${y > 0.3 ? 'top' : y < -0.3 ? 'bottom' : ''} ${x < -0.3 ? 'left' : x > 0.3 ? 'right' : ''}`.trim().replace(/^(left|right)$/, '$1 side') || 'middle'} of the picture`, name = hit ? hit.name.replace(/^the /, '') : part, far = hit ? hit.metres : 0;
+  const s0 = there ? (Math.hypot(...v) * 0.12) / (e.zoom * l.k) : 0, spot = hit?.box || (there && { at: [there[0], there[1] - s0 / 2, there[2]], w: s0, h: s0, d: s0, yaw: 0 }); tab.spot = { x, y, box: spot }; ui.mark ??= ui.scr.appendChild(el('div', 'mark')); const b = (t, f) => { const q = el('button', '', t); q.type = 'button'; q.onclick = f; return q; };
   ui.spot.replaceChildren(el('span', '', hit ? `${name[0].toUpperCase()}${name.slice(1)}` : name[0].toUpperCase() + name.slice(1)), ...(far ? [el('small', '', far < 1000 ? `${far < 10 ? Math.round(far * 10) / 10 : Math.round(far)} m away` : `${Math.round(far / 100) / 10} km away`)] : []),
-    b('Look closer', () => { const g = scene3d.goal, o = hit?.box && outline(scene3d.eyeNow, hit.box), s = o ? Math.max(o.w, o.h, 0.02) : 0; Object.assign(g, o ? { x: o.x, y: o.y, k: clamp(1.25 / s, Math.min(12, l.k * 1.3), 12) } : { x, y, k: l.k * 2 }); tab.keepIn(); }),
+    b('Look closer', () => { const g = scene3d.goal, w = hit?.box, now = scene3d.eyeNow, m = w && now && [w.at[0], w.at[1] + w.h / 2, w.at[2]], s = m ? Math.max(w.h, Math.max(w.w, w.d) / WIDE, 0.01) * now.zoom / 2 / Math.max(0.1, Math.hypot(...m.map((q, i) => q - now.at[i]))) : 0; g.k = s ? clamp(0.62 / s, Math.min(12, l.k * 1.3), 12) : clamp(l.k * 2, 1, 12); if (m || there) tab.face(m || there); else tab.keepIn(); }),
     b('Inspect it', () => submit(hit ? `[${here}] inspect the ${name}${far > 12 ? `, ${Math.round(far)} m away` : ''}` : `[${here}] look closely at ${name}`)), b('Close', () => { tab.spot = null; ui.spot.hidden = true; ui.mark.hidden = true; }));
   ui.spot.hidden = false; play('tick');
 }
+const solid = (d) => d.scene === 'scan'; // a thing on a turntable: it is the thing that turns
+const straight = () => { const l = scene3d.lens, g = scene3d.goal; return l.k < 1.05 && g.k < 1.02 && Math.abs(l.yaw) + Math.abs(l.pitch) + Math.abs(l.roll) + Math.abs(g.yaw) + Math.abs(g.pitch) < 0.04; }; // the picture as it was drawn, neither turned nor zoomed
 function marker(tab) { // keeps the bracket on the thing while the camera moves
-  const m = tab.ui?.mark, s = tab.spot; if (!m) return; if (!s) { m.hidden = true; return; } const l = scene3d.lens, o = s.box && scene3d.eyeNow && outline(scene3d.eyeNow, s.box), q = o || { x: s.x, y: s.y, w: 0.16 / l.k, h: 0.22 / l.k }, px = (q.x - l.x) * l.k, py = (q.y - l.y) * l.k, w = clamp(q.w * l.k, 0.08, 1.9), h = clamp(q.h * l.k, 0.12, 1.9);
+  const m = tab.ui?.mark, s = tab.spot; if (!m) return; if (!s || (s.box && scene3d.eyeNow && !outline(scene3d.eyeNow, s.box))) { m.hidden = true; return; } const l = scene3d.lens, o = s.box && scene3d.eyeNow && outline(scene3d.eyeNow, s.box), q = o || { x: s.x, y: s.y, w: 0.16 / l.k, h: 0.22 / l.k }, px = (q.x - l.x) * l.k, py = (q.y - l.y) * l.k, w = clamp(q.w * l.k, 0.08, 1.9), h = clamp(q.h * l.k, 0.12, 1.9);
   m.hidden = Math.abs(px) > 1.1 || Math.abs(py) > 1.1; m.style.left = `${50 + (px - w / 2) * 50}%`; m.style.top = `${50 - (py + h / 2) * 50}%`; m.style.width = `${w * 50}%`; m.style.height = `${h * 50}%`;
 }
 function clock(ui) { const d = new Date(), p = (n, k = 2) => String(n).padStart(k, '0'); ui.time.textContent = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}:${p(Math.floor(d.getMilliseconds() / 40))}`; }
@@ -508,7 +522,7 @@ async function repaint(tab, words = null, change = '') { // a picture that never
 }
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 async function frames(tab) { // two frames a second apart, as the player sees them, or nothing while they are zoomed in or looking elsewhere
-  for (let i = 0; i < 24 && !(tab.ok === true && performance.now() - tab.at > 1500); i++) await nap(250); const out = [], shows = () => active === tab && tab.ok === true && scene3d?.settled && !document.hidden && scene3d && scene3d.lens.k < 1.05 && Math.abs(scene3d.lens.x) + Math.abs(scene3d.lens.y) < 0.05;
+  for (let i = 0; i < 24 && !(tab.ok === true && performance.now() - tab.at > 1500); i++) await nap(250); const out = [], shows = () => active === tab && tab.ok === true && scene3d?.settled && !document.hidden && scene3d && straight();
   for (let i = 0; i < 2; i++) { if (i) await nap(900); if (!shows()) return out; const c = el('canvas'); c.width = 768; c.height = 480; c.getContext('2d').drawImage(scene3d.canvas, 0, 0, 768, 480); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82)); if (b) out.push(b); } return out;
 }
 const checks = { done: 0, fixed: 0, failed: '' }; // since the page was opened; the Games window shows it
@@ -609,4 +623,4 @@ let coverRaf = 0;
   addEventListener('pointermove', (e) => { m = [e.clientX / innerWidth * 2 - 1, 0]; }); const loop = (t) => { coverRaf = requestAnimationFrame(loop); if (t - prev < 40) return; const dt = t - prev; prev = t; gl.draw({ ...pick, anomaly: .08 }, t / 1000 + 9, m); if (dt < 1000) gl.pace(dt); if (calm) cancelAnimationFrame(coverRaf); }; if (!gl.dead) coverRaf = requestAnimationFrame(loop);
 }
 requestAnimationFrame(pump);
-if (location.hostname === 'localhost') window.__omega = { print, pace, get game() { return game; }, get feed() { return active?.data; } }; // for local testing
+if (location.hostname === 'localhost') window.__omega = { print, pace, get game() { return game; }, get feed() { return active?.data; }, get scene() { return scene3d; } }; // for local testing

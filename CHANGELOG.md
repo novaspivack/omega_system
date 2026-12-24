@@ -4,6 +4,15 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.9.0
+
+- Drag a picture and look anywhere: all the way round, straight up at the sky, straight down at the ground. *Look ahead* brings you back to where you started. When you can steer, forward goes where you are looking.
+- Outdoors there is a whole world around you. The ground runs to the horizon on every side, with hills behind the hills, and a city, a wood or a row of houses goes on behind your back.
+- Float over the Grand Canyon, and the Grand Canyon is there: walls, river and all, whichever way you turn, down to the water. The same goes for mountains, deserts, forests, ice, sea and clouds. What stands out there stands on solid rock instead of hanging in an empty sky.
+- Stand on a rim, a cliff top or a summit, and the land really falls away in front of you.
+- Float about in the open air with the arrow keys. You slow down near things, and you can't pass through them.
+- What the words put behind you or beside you is there when you turn round. Rooms go on behind your back too.
+
 ## 1.8.0
 
 - People really walk. Their knees bend, their feet stay where they step, and their arms swing against their legs. They used to slide along in one fixed pose. The same goes for children, astronauts and aliens on two legs, and whoever is in a hurry runs.
