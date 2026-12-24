@@ -2,7 +2,7 @@
 // monitor, the finished picture is compared with the text the player has just read, and
 // anything described but not there is added. Two steps: a few common things are settled
 // at once, here; then Claude looks at the picture itself and corrects the rest.
-import { GM_PROMPT } from './gm-prompt.js';
+import { PICTURE_GUIDE } from './gm-prompt.js';
 import { overhead } from './air.js';
 import { census } from './stage.js';
 import { asWritten } from './body.js';
@@ -27,7 +27,6 @@ export function settled(feed, words) {
   return Object.keys(up).length ? up : null;
 }
 
-const guide = () => { const a = GM_PROMPT.indexOf('Space: metres. x is right'), b = GM_PROMPT.indexOf('Examples of the form, not to be reused'); return GM_PROMPT.slice(a, b); };
 export const PICTURE_PROMPT = `You check the pictures of a serious science-fiction game played in a terminal. The player reads text on the left and watches a monitor on the right. The rule: whatever the words say can be seen, is seen. If the text says the walls pulse with light, they pulse. If it says something is wedged under a rib of the ship, there is a rib and the thing is under it, and both can be made out. If it says thousands of stars, there are thousands.
 
 You get the words the player has just read, the description the picture was made from (JSON), and usually two frames of the picture about a second apart. Trust the frames over the JSON: something listed there may be hidden behind a wall or a table, too dark, too small, out of shot, or swallowed by the floor.
@@ -47,12 +46,12 @@ Answer with ONE JSON object and nothing else:
 - A thing the text mentions gets a "name" in the text's own words.
 
 How pictures are described:
-${guide()}`;
+${PICTURE_GUIDE.slice(0, PICTURE_GUIDE.indexOf('Examples of the form, not to be reused'))}`;
 
 export function proofBrief(feed, words, second, others = []) {
-  const { frame, told, went, auto, flight, ...f } = feed, n = census(feed); if (f.things) f.things = asWritten(f.things); return `THE WORDS THE PLAYER HAS JUST READ:\n${String(words || '').slice(-5000) || '(only the caption)'}\n\n${others.length ? `THE SAME REPLY ALSO OPENED OTHER PICTURES: ${others.join('; ')}. This one is "${feed.title || feed.cam || feed.scene}". Hold it only to the words that are about it, and never add what belongs in the others.\n\n` : ''}CAPTION UNDER THE PICTURE:\n${f.caption || '(none)'}\n\nTHE PICTURE'S DESCRIPTION:\n${JSON.stringify(f).slice(0, 14000)}\n\n${n?.all ? `COUNTED BY THE PAGE: ${n.all} ${n.all === 1 ? 'person or being is' : 'people and beings are'} in the description, and about ${n.shown} can be told apart from where the camera stands.\n\n` : ''}${second ? 'You corrected this picture a moment ago. These frames show the result. Give an update only if something the words claim still cannot be seen.\n\n' : ''}Answer with the JSON object only.`;
+  const { frame, told, went, auto, flight, seen, ...f } = feed, n = census(feed); if (f.things) f.things = asWritten(f.things); return `THE WORDS THE PLAYER HAS JUST READ:\n${String(words || '').slice(-5000) || '(only the caption)'}\n\n${others.length ? `THE SAME REPLY ALSO OPENED OTHER PICTURES: ${others.join('; ')}. This one is "${feed.title || feed.cam || feed.scene}". Hold it only to the words that are about it, and never add what belongs in the others.\n\n` : ''}CAPTION UNDER THE PICTURE:\n${f.caption || '(none)'}\n\nTHE PICTURE'S DESCRIPTION:\n${JSON.stringify(f).slice(0, 14000)}\n\n${n?.all ? `COUNTED BY THE PAGE: ${n.all} ${n.all === 1 ? 'person or being is' : 'people and beings are'} in the description, and about ${n.shown} can be told apart from where the camera stands.\n\n` : ''}${second ? 'You corrected this picture a moment ago. These frames show the result. Give an update only if something the words claim still cannot be seen.\n\n' : ''}Answer with the JSON object only.`;
 }
-const KEYS = ['below', 'from', 'drive', 'things', 'add', 'inside', 'sky', 'fog', 'lamps', 'camera', 'ground', 'groundColor', 'hills', 'ambient', 'lamp', 'light', 'air', 'underwater', 'outside', 'outsideColor', 'caption', 'osd', 'sound', 'color', 'people', 'cannot', 'travel', 'vision', 'light', 'detail', 'place', 'anomaly'];
+export const KEYS = ['below', 'from', 'drive', 'things', 'add', 'inside', 'sky', 'fog', 'lamps', 'camera', 'ground', 'groundColor', 'hills', 'ambient', 'lamp', 'light', 'air', 'underwater', 'outside', 'outsideColor', 'caption', 'osd', 'sound', 'color', 'people', 'cannot', 'travel', 'vision', 'light', 'detail', 'place', 'anomaly'];
 export function readProof(text) {
   const s = String(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a < 0 || b <= a) return null; let o; try { o = JSON.parse(s.slice(a, b + 1)); } catch { return null; }
   const u = o?.update; if (!u || typeof u !== 'object' || Array.isArray(u)) return { wrong: o?.wrong || [], update: null }; const up = {}; for (const k of KEYS) if (u[k] !== undefined && (u[k] !== null || k === 'inside' || k === 'below')) up[k] = u[k];

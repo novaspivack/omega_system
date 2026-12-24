@@ -2,6 +2,7 @@
 // a moving window. Everything older stays here in full: searchable, summarised in
 // chapters, and brought back into view when the story touches it again.
 import { Parser } from './protocol.js';
+import { slim } from './artist.js';
 
 const cut = (v, n) => String(v ?? '').slice(0, n);
 const bytes = (() => { const known = new WeakMap(), enc = new TextEncoder(), n = (s) => enc.encode(s).length; return (m) => { if (typeof m === 'string') return n(m); if (!known.has(m)) known.set(m, n(m.content)); return known.get(m); }; })();
@@ -10,7 +11,7 @@ const bytes = (() => { const known = new WeakMap(), enc = new TextEncoder(), n =
 // shown: what was on the player's screen. hidden: the writer's own notes, never for the player.
 // rows: the same screen piece by piece, each with what it opens, for the transcript.
 export function read(reply, chat = '', watching = '') {
-  const shown = [], hidden = [], rows = []; let pic = null, pics = {}; let line = null, who = chat, node = '';
+  const shown = [], hidden = [], rows = []; let pic = null, pics = {}, docs = {}; let line = null, who = chat, node = '';
   const say = (...x) => { const t = x.filter(Boolean).join('\n'); shown.push(t); rows.push({ text: t }); }, link = (open, ...x) => { say(...x); rows[rows.length - 1].open = open; };
   const p = new Parser((i) => {
     if (i.type === 'line') line = ''; else if (i.type === 'text') line = (line ?? '') + i.text; else if (i.type === 'newline') { if (!/^```\w*$/.test((line ?? '').trim())) { shown.push(line ?? ''); rows.push({ text: line ?? '' }); } line = null; }
@@ -18,11 +19,11 @@ export function read(reply, chat = '', watching = '') {
     else if (i.type === 'do') {
       const o = i.value && typeof i.value === 'object' ? i.value : {}, j = (...x) => x.filter((y) => (typeof y === 'string' && y.trim()) || typeof y === 'number').map((y, n, all) => (n < all.length - 1 ? String(y).trim().replace(/(?<!\.)\.$/, '') : String(y))).join('. ').replace(/([!?…]|\.\.\.)\. /g, '$1 ');
       if (i.name === 'chat') { who = o.end ? '' : cut(o.name, 40); if (who) link({ to: 'person', id: who }, '', `[Chat with ${j(who, o.role)}]`); }
-      else if (i.name === 'doc') { link({ kind: 'document', data: o, title: cut(o.title || 'Document', 60), about: [o.ref, o.date].filter((x) => typeof x === 'string' && x).join(', ') }, '', `[Document: ${j(o.title, o.ref, o.date)}]`); say(cut(o.body, 20000), j(o.note), ''); }
+      else if (i.name === 'doc') { docs[String(cut(o.title || 'Document', 60)).toLowerCase()] = o; link({ kind: 'document', data: o, title: cut(o.title || 'Document', 60), about: [o.ref, o.date].filter((x) => typeof x === 'string' && x).join(', ') }, '', `[Document: ${j(o.title, o.ref, o.date)}]`); say(cut(o.body, 20000), j(o.note), ''); }
       else if (i.name === 'figure') link({ kind: 'drawing', data: o, title: cut(o.title || 'Drawing', 60), about: j(o.caption) }, `[Drawing: ${j(o.title, o.caption)}]`);
       else if (i.name === 'feed') link(pics[String(o.title || o.cam || o.scene).toLowerCase()] = pic = { kind: 'camera', data: { ...o }, title: cut(o.title || o.cam || o.scene, 60), about: j(o.caption) }, `[Picture: ${j(o.title || o.cam, o.caption, ...(Array.isArray(o.osd) ? o.osd : []))}]`);
       else if (i.name === 'update') { // a picture that changed: the link shows it as it became
-        const { on, add, ...up } = o, was = on ? pics[String(on).toLowerCase()] : pic; if (was) { if (Array.isArray(add)) up.things = [...(up.things || was.data.things || []), ...add].slice(-30); Object.assign(was.data, up); if (o.caption) was.about = j(o.caption); }
+        const { on, add, ...up } = o; if (o.photo) { const d = docs[String(on).toLowerCase()]; if (d) d.photo = o.photo; return; } const was = on ? pics[String(on).toLowerCase()] : pic; if (was) { if (Array.isArray(add)) up.things = [...(up.things || was.data.things || []), ...add].slice(-30); Object.assign(was.data, up); if (o.caption) was.about = j(o.caption); }
         else if (o.caption) link({ kind: 'camera', place: cut(on || watching, 60), up: { ...up, ...(add ? { add } : {}) }, title: cut(on || watching || 'The picture', 60), about: j(o.caption) }, `[Picture: ${j(o.caption)}]`);
       }
       else if (i.name === 'evidence') link({ to: 'clue', id: cut(o.id, 50) }, `[Clue: ${j(o.title, o.detail)}]`);
@@ -136,7 +137,7 @@ export function found(game, words) { // the answer to @@lookup
 // latest turns as fit, then the long memory if anything was left out, then the new command.
 const MEMORY = 42000;
 export function compose(game, content, { room, keep }, extra = '') {
-  const log = game.log, sum = (from) => { let n = 0; for (let i = from; i < log.length; i++) n += bytes(log[i]); return n; }, own = bytes(content) + bytes(extra);
+  const log = game.log.map(slim), sum = (from) => { let n = 0; for (let i = from; i < log.length; i++) n += bytes(log[i]); return n; }, own = bytes(content) + bytes(extra);
   if (sum(0) + own <= room) { game.from = 0; return [...log, { role: 'user', content: extra + content }]; }
   const head = log.slice(0, 2), space = room - MEMORY - own - bytes(head[0]) - bytes(head[1]); let from = Math.max(2, game.from || 2), n = sum(from); const drop = () => { n -= bytes(log[from]) + bytes(log[from + 1]); from += 2; };
   if (n > space) while (n > space * keep && log.length - from > 6) drop(); game.from = from;

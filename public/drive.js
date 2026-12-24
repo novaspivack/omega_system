@@ -13,7 +13,12 @@ export function mode(feed) {
 }
 const SPEED = { ground: 2.4, fly: 9, swim: 5 };
 const REACH = 90;
-const WAY = /door|hatch|portal|gate|arch|stairs|ladder|airlock|tunnel|opening/;
+// A way through is a thing whose own name says so ("the blast door", "hatch 6", "gate to the lab"), never somebody
+// or something that only has the letters in it (Marchetti, a door handle, the gate guard).
+const WAY = /(?:^|[\s-])(?:\w*doors?|(?:door|gate|arch|hatch|hall)ways?|hatch(?:es)?|portals?|gates?|arch(?:es)?|stairs|stair(?:case|well)s?|ladders?|airlocks?|tunnels?|openings?)(?:\s+(?:\d+|[a-z]|[a-z]?-?\d+[a-z]?))?$/;
+export const way = (name, alive) => !alive && WAY.test(word(name).split(/\s+(?:to|of|in|into|on|at|with|from|behind|marked|under|over|between|leading|that|by)\s|[,(:]/)[0].trim());
+// How a thing is spoken of: a person's own name takes no "the", and nothing takes two.
+export const called = (n) => { const s = String(n?.label || n?.name || '').trim(); return /^(the|a|an|my|your|his|her|their|its|our|some|two|three|four)\s/i.test(s) || (n?.alive && /^\p{Lu}/u.test(s) && !/^\p{Lu}{2,}$/u.test(s) && !/^(Guard|Scientist|Technician|Doctor|Soldier|Officer|Pilot|Nurse|Engineer|Child|Civilian)$/.test(s)) || (n?.alive && /\s\p{Lu}/u.test(s)) || /['’]s\s|\s(\d+|[A-Z]|[A-Z]?-?\d+[A-Z]?)$/.test(s) ? s : `the ${s}`; };
 
 // keys: {ahead, side, rise} each -1..1. Returns true if the view changed.
 export function step(feed, keys, dt) {
@@ -39,7 +44,7 @@ export function near(feed) {
   const e = eye(feed), yaw = Math.atan2(e.to[0] - e.at[0], e.to[2] - e.at[2]); let best = null;
   for (const b of footprints(feed)) {
     const x = b.at[0] - e.at[0], z = b.at[2] - e.at[2], m = Math.max(0, Math.hypot(x, z) - Math.min(b.w, b.d) / 2); let a = Math.abs(Math.atan2(x, z) - yaw); if (a > Math.PI) a = 2 * Math.PI - a;
-    if (m < 3.2 && a < 0.75 && b.low < e.at[1] + 2 && (!best || m < best.metres)) best = { name: b.name, metres: Math.round(m * 10) / 10, way: WAY.test(b.name) };
+    if (m < 3.2 && a < 0.75 && b.low < e.at[1] + 2 && (!best || m < best.metres)) best = { name: b.name, label: b.label, alive: b.alive, metres: Math.round(m * 10) / 10, way: way(b.name, b.alive) };
   }
   return best;
 }
@@ -48,7 +53,7 @@ export function report(feed) {
   if (feed?.flight) { const a = feed.flight, n = nearby(feed); return `${a.live ? 'the player has been flying the craft themselves: it' : 'the craft'} is now ${Math.round(a.y)} m up, heading ${bearing(feed)} degrees${n ? `, ${n.metres < 700 ? 'over' : `${Math.round(n.metres / 100) / 10} km from`} ${n.name}` : ''}. Carry on from there; keep "below" as it is unless they fly somewhere else`; }
   if (!feed?.camera?.live) return '';
   const n = near(feed), c = feed.camera;
-  return `the player has been steering ${feed.cam || 'the machine'} themselves: it is now at [${c.at.map((x) => Math.round(x * 10) / 10)}] heading ${heading(feed)} degrees${n ? `, ${n.metres} m from the ${n.name}` : ''}${c.edge ? ', at the edge of what this scene shows' : ''}. Carry on from exactly there`;
+  return `the player has been steering ${feed.cam || 'the machine'} themselves: it is now at [${c.at.map((x) => Math.round(x * 10) / 10)}] heading ${heading(feed)} degrees${n ? `, ${n.metres} m from ${called(n)}` : ''}${c.edge ? ', at the edge of what this scene shows' : ''}. Carry on from exactly there`;
 }
 
 // The machine is under way: it drives itself across the place until it reaches what it was

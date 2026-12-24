@@ -84,6 +84,10 @@ function crowd(f) {
   for (const m of mentions(f.caption)) { if (!m.role || list.length > 2) continue; const have = list.filter((p) => (m.kind === 'child') === (p.role === 'child')).length; for (let i = have; i < m.count && list.length < 3; i++) list.push({ role: m.role, pose: !m.pose || m.pose === 'sit' ? 'stand' : m.pose }); }
   if (list.length) f.people = list;
 }
+// A creature made out of its own shapes is there, though no ready-made one is: one of them bears its name.
+const ownShape = (t, noun) => { const n = noun.replace(/s$/, ''); return new RegExp(`\\b${n}s?\\b(?!['’]s? )(?! (basket|bed|bowl|collar|lead|leash|food|toy|house|flap|cage|print|track|hair|picture|photo|statue)s?\\b)`).test(String(t.name || '').toLowerCase()); };
+const POSES = { stand: { hips: [0, 0.94, 0] }, walk: { hips: [0, 0.92, 0], right_foot: [0.1, 0, 0.3], left_foot: [-0.1, 0.02, -0.3], right_hand: [0.24, 0.9, -0.16], left_hand: [-0.24, 0.92, 0.24] }, raise: { hips: [0, 0.94, 0], right_hand: [0.3, 1.88, 0.1] }, sit: { hips: [0, 0.5, 0], right_foot: [0.1, 0, 0.44], left_foot: [-0.1, 0, 0.44], right_hand: [0.12, 0.62, 0.34], left_hand: [-0.12, 0.62, 0.34] }, down: { hips: [0, 0.14, 0], chest: [0, 0.14, -0.49], head: [0, 0.16, -0.74], front: [0, 1, 0], right_foot: [0.1, 0.05, 0.8], left_foot: [-0.1, 0.05, 0.8] } };
+const SMALL = [[/\b(cat|kitten|rat|mouse|rabbit|squirrel|weasel|stoat|ferret)s?\b/, 0.55], [/\b(dog|puppy|hound|fox|coyote|jackal|badger|lamb|goat|sheep)s?(es)?\b/, 1], [/\b(wolf|wolves|pig|boar|leopard|panther|lynx)s?\b/, 1.3]]; // the ready-made animal has the build of a horse
 function build(f) {
   const list = things(f).map((t) => ({ ...t })), said = mentions(f.caption);
   for (const t of list) {
@@ -93,6 +97,8 @@ function build(f) {
     if (resolve(t.shape) === 'table' && Array.isArray(t.size) && !t.repeat && !t.long) { // a long table is several set end to end, not one giant
       const [w, h, d] = t.size.map(Number), len = Math.max(w, d), y = Number(Array.isArray(t.turn) ? t.turn[0] : t.turn) || 0, a = ((y + (d > w ? 90 : 0)) * Math.PI) / 180; if (len > 2.6 && len < 40) { const n = Math.round(len / 2.1), at = [0, 1, 2].map((i) => Number(t.at?.[i]) || 0), k = len / n, dir = [Math.cos(a), 0, -Math.sin(a)]; t.long = { is: 'table', at, w, h: h > 0.4 && h < 1.4 ? h : 0.9, d, yaw: (y * Math.PI) / 180 }; t.at = at.map((x, i) => x - (dir[i] * k * (n - 1)) / 2); t.size = k * 1.04; if (d > w) t.turn = y + 90; t.repeat = { count: n, step: dir.map((x) => x * k) }; } }
     if (human(t)) { const h = biggest(t.size), kid = word(t.role) === 'child'; const tiny = /\b(small|smaller|tiny|little|miniature|doll|figurine|model|inch|inches|shrunken|thumb)\b/.test(word(`${t.name || ''} ${t.kind || ''}`)); if (h && !(tiny && h >= 0.05) && (kid ? h < 0.8 || h > 1.6 : h < 1.5)) delete t.size; } // nobody is a doll: a seated height is not a height
+    if (t.shape === 'person' && t.wear && typeof t.wear === 'object' && !t.body && !t.move) { const b = POSES[word(t.pose) || 'stand']; if (b) t.body = { ...b }; } // clothes are coloured on a body that is placed joint by joint
+    if (resolve(t.shape) === 'beast') { const small = SMALL.find(([w]) => w.test(word(`${t.shape} ${t.kind || ''} ${t.name || ''}`))); if (small) { t.neck ??= 0.02; t.size ??= small[1]; } }
     if (resolve(t.shape) === 'being' && roleOf(t.kind) === 'child') { t.kind = 'hybrid'; t.size ??= 1.2; }
   }
   if (/\b(no one|nobody|room is empty|cell is empty|(has|have|is|are) (gone|left|vanished|disappeared))\b/i.test(f.caption || '')) for (let i = list.length; i--;) if (list[i].added) list.splice(i, 1);
@@ -102,7 +108,7 @@ function build(f) {
     if (m.count > 4 && m.role) continue;
     const all = list.filter((t) => { const is = resolve(t.shape); return m.kind === 'child' ? (is === 'person' && word(t.role) === 'child') || is === 'being' : m.kind === 'human' ? is === 'being' || (human(t) && word(t.role) !== 'child') : LIVING.has(is) && (!human(t) || word(`${t.name} ${t.kind} ${t.role}`).includes(m.noun.replace(/s$/, ''))); }), have = all.length, inTank = m.kind !== 'human' && list.some((t) => t.holds);
     if (have === 1 && m.count === 1 && m.pose && /^(person|being)$/.test(resolve(all[0].shape)) && !posed(all[0]) && (m.pose !== 'stand' || /^(sit|seat|down|lie)$/.test(word(all[0].pose)))) all[0].pose = m.pose; // as the caption has it, but never undoing what was drawn on purpose
-    if (have || inTank) continue;
+    if (have || inTank || (/^(animal|alien)$/.test(m.kind) && list.some((t) => ownShape(t, m.noun)))) continue;
     for (let i = 0; i < m.count && list.length < 30; i++) {
       const t = m.kind === 'alien' ? { shape: 'being', kind: m.noun, pose: m.pose === 'sit' ? 'sit' : m.pose } : m.kind === 'animal' ? { shape: 'beast', kind: m.noun } : { shape: 'person', role: m.role, pose: m.pose, name: m.noun }, h = m.kind === 'child' ? 1.2 : 1.75, all = boxes(f).filter(blocks);
       const desk = m.pose === 'sit' && m.table && !i ? boxes(f).find((b) => /^(table|console)$/.test(b.is)) : null, back = desk && [desk.at[0], 0, desk.at[2] + desk.d / 2 + 0.3], at = (back && seen(e, all, back, h) > 0.35 ? back : null) || spot(f, e, all, h) || [e.at[0] * 0.3 + i * 0.9, 0, e.at[2] + 4.5];

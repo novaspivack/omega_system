@@ -1,10 +1,11 @@
 import { aloft } from './air.js';
-import { mode, step, near, heading, cruise, restart, underWay } from './drive.js';
-import { newGame, composeTurn, composeBrief, planDue, bootText, remember, newLife, die, MOST, engage, exchange, disengage, invent } from './director.js';
+import { mode, step, near, heading, cruise, restart, underWay, called } from './drive.js';
+import { newGame, composeTurn, composeBrief, planDue, bootText, remember, recall, newLife, die, MOST, engage, exchange, disengage, invent } from './director.js';
 import { Parser } from './protocol.js';
 import { SceneGL, GL_SCENES, photograph } from './scenes.js';
 import { pointed, outline } from './stage.js';
 import { settled, prose, proofBrief, readProof } from './proof.js';
+import { bare, commissions, drawBrief, readDraw } from './artist.js';
 import { drawVector, VECTOR_SCENES } from './vectors.js';
 import { startAudio, setMuted, play, setPlace, speak, silence, motor, notes, utter } from './audio.js';
 import { createNotebook, blankBook, keepFile, meet, said, holdItem, gain, afflict, record, settle } from './notebook.js';
@@ -102,13 +103,15 @@ const drained = () => new Promise((r) => idle.push(r));
 const print = (text) => { const p = new Parser(emit); p.push(text.endsWith('\n') ? text : text + '\n'); p.end(); };
 
 /* ---------- directives ---------- */
+const known = (s) => GL_SCENES.has(s) || VECTOR_SCENES.has(s); let entry = -1, spoken = '';
 function run(name, v) {
   const o = v && typeof v === 'object' ? v : {};
   switch (name) {
     case 'state': return setState(o);
     case 'chat': return setChat(o);
-    case 'feed': if (!GL_SCENES.has(o.scene) && !VECTOR_SCENES.has(o.scene) && (Array.isArray(o.things) || o.inside || o.sky)) o.scene = 'build'; if (GL_SCENES.has(o.scene) || VECTOR_SCENES.has(o.scene)) openTab({ kind: 'feed', data: o, title: str(o.title || o.cam || o.scene, 60) }); return;
-    case 'update': return updateFeed(o);
+    case 'feed': if (!known(o.scene)) o.scene = 'build'; if (bare(o)) o.pending = true; if (known(o.scene)) openTab({ kind: 'feed', data: o, title: str(o.title || o.cam || o.scene, 60) }); return;
+    case 'update': if (o.photo) return reprint(o); return updateFeed(o);
+    case 'entry': entry = Number(v); return; // which stored reply is being put back on the screen
     case 'doc': return openTab({ kind: 'doc', data: o, title: str(o.title || 'Document', 60) });
     case 'figure': return openTab({ kind: 'figure', data: o, title: str(o.title || 'Figure', 60) });
     case 'evidence': return addEvidence(o);
@@ -176,7 +179,7 @@ function fire(e) {
   if (document.hidden) { timers.push(setTimeout(() => fire(e), 1500)); return; } // wait until someone is watching
   const lines = (Array.isArray(e.lines) ? e.lines : [e.lines]).filter(Boolean).map((x) => str(x, 400)).filter((x) => /^!! /.test(x) || (game.chat && /^(>>|<<) /.test(x) && (!splitName(x.slice(3))[0] || same(splitName(x.slice(3))[0], game.chat.name)))).slice(0, 3); // only the open chat or an alarm may speak up
   if (!lines.length && !e.feed) return;
-  print(lines.join('\n')); if (active) claimed = true; if (e.feed && typeof e.feed === 'object') emit({ type: 'do', name: e.feed.scene ? 'feed' : 'update', value: e.feed });
+  print(lines.join('\n')); spoken = lines.join('\n'); if (active) claimed = true; if (e.feed && typeof e.feed === 'object') emit({ type: 'do', name: e.feed.scene ? 'feed' : 'update', value: e.feed });
   game.fired.push({ lines, feed: e.feed }); game.events = [...(game.events || []), { after: game.log.length, text: lines.join('\n') }]; save();
 }
 
@@ -185,7 +188,7 @@ const view = $('view'); let tabs = [], active = null, scene3d = null, mouse = [0
 // The monitor stays on the first thing a reply brings. The rest wait in the chat as cards.
 let cam = null, claimed = false, opened = []; // cam: the picture an @@update changes
 function openTab(tab) {
-  tab.at = performance.now(); keep(tab); let again = false; if (tab.kind === 'feed') { const same = tabs.findIndex((t) => t.kind === 'feed' && t.data.cam && t.data.cam === tab.data.cam); if (same >= 0) { again = tabs[same] === active; tabs.splice(same, 1); } game.sinceFeed = 0; cam = tab; } else game.sinceFeed = Math.min(game.sinceFeed, 1);
+  tab.at = performance.now(); tab.entry = instant && !turning ? -1 : instant && entry >= 0 ? entry : turning ? game.log.length + 1 : -1; tab.drawing = turning && !instant; if (tab.data.pending && !turning && !instant) { const words = spoken; setTimeout(() => repaint(tab, words)); } keep(tab); let again = false; if (tab.kind === 'feed') { const same = tabs.findIndex((t) => t.kind === 'feed' && t.data.cam && t.data.cam === tab.data.cam); if (same >= 0) { again = tabs[same] === active; tabs.splice(same, 1); } game.sinceFeed = 0; cam = tab; } else game.sinceFeed = Math.min(game.sinceFeed, 1);
   hold7(tab); opened.push(tab); const now = !claimed || again || !active; tab.unseen = !now && !instant; if (now) { claimed = true; show(tab); } else renderTabs(); if (!instant) play(tab.kind === 'feed' ? 'feed' : 'enter'); card(tab);
 }
 function hold7(tab) { if (!tabs.includes(tab)) tabs.push(tab); if (tabs.length > 7) tabs.splice(tabs.findIndex((t) => t !== active && t !== tab), 1); }
@@ -194,16 +197,19 @@ function card(tab) {
   const b = el('button', `card ${tab.kind === 'figure' ? 'plan' : tab.kind}${tab.unseen ? ' new' : ''}`), pic = el('span', 'card-pic'), tx = el('span', 'card-tx'); b.type = 'button'; pic.setAttribute('aria-hidden', 'true'); tx.append(el('b', '', tab.title), el('span', 'card-kind', kind)); b.append(pic, tx); b.onclick = () => { hold7(tab); show(tab); };
   if (tab.kind === 'doc') { const p = el('span', 'card-page'); p.append(el('b', '', tab.title), el('span', '', String(tab.data.body || '').replace(/[█\s]+/g, ' ').slice(0, 260))); pic.append(p); }
   else if (tab.kind === 'figure') { try { pic.append(figure(tab.data)[0]); } catch { /* the name is enough */ } }
-  else { const put = (u) => { const i = el('img'); i.alt = ''; i.src = u; pic.replaceChildren(i); }; tab.pic = put; if (stills.has(tab.title)) put(stills.get(tab.title)); if (vec) { try { const c = el('canvas'); Object.defineProperty(c, 'clientWidth', { value: 560 }); Object.defineProperty(c, 'clientHeight', { value: 350 }); drawVector(c, tab.data, 20, [0, 0], 20); still(tab, c); } catch { /* the name is enough */ } } else if (tab.unseen) snap(tab); }
+  else { const put = (u) => { const i = el('img'); i.alt = ''; i.src = u; pic.replaceChildren(i); }; tab.pic = put; if (stills.has(tab.title)) put(stills.get(tab.title)); if (vec) { try { const c = el('canvas'); Object.defineProperty(c, 'clientWidth', { value: 560 }); Object.defineProperty(c, 'clientHeight', { value: 350 }); drawVector(c, tab.data, 20, [0, 0], 20); still(tab, c); } catch { /* the name is enough */ } } else if (tab.unseen && !tab.data.pending) snap(tab); }
   tab.card = b; let row = out.lastElementChild; if (!row?.classList.contains('cards')) { row = el('div', 'cards'); out.append(row); } row.append(b);
 }
 let booth = null, shoots = Promise.resolve(); // little pictures of scenes that have not been on the monitor yet, one at a time
 function snap(tab) {
   const mine = token; shoots = shoots.then(async () => { await nap(2200); for (let i = 0; i < 60; i++) { if (mine !== token || tab.shot || !tab.unseen) return; if (!document.hidden) { booth ??= new SceneGL(el('canvas'), 300); const ok = booth.draw(tab.data, 11, [0, 0]); if (ok === false) return; if (ok === true && booth.settled) { still(tab, booth.canvas); return; } } await nap(200); } }).catch(() => {});
 }
-function updateFeed(o) {
-  const feeds = [...tabs].reverse().filter((x) => x.kind === 'feed'), t = o.on ? feeds.find((x) => same(x.title, o.on) || same(x.data.cam, o.on)) : feeds.includes(cam) ? cam : feeds[0]; delete o.on; if (!t) return; if (Array.isArray(o.add)) { o.things = [...(o.things || t.data.things || []), ...o.add].slice(-30); delete o.add; } if (o.camera && t.data.camera) o.camera = { ...t.data.camera, live: false, edge: false, ...o.camera }; if ('travel' in o || 'goal' in o) restart(t.data);
-  Object.assign(t.data, o); aloft(t.data); if (o.below && o.title) { t.title = str(o.title, 60); const b = t.card?.querySelector('.card-tx b'); if (b) b.textContent = t.title; if (active === t) renderTabs(); } t.shot = false; keep(t); if (active === t) { dress(t); game.feed = t.data; setPlace(t.data); } else if (!claimed) show(t); else if (!instant) { t.unseen = true; t.card?.classList.add('new'); renderTabs(); } claimed = true; if (!instant && (o.pose || o.anomaly > .5)) play('static');
+function reprint(o) { // the photograph in a document has been developed
+  const t = [...tabs].reverse().find((x) => x.kind === 'doc' && same(x.title, o.on)); if (!t) return; t.data.photo = o.photo; delete t.data.photoData; keep(t); if (active === t && !instant) show(t);
+}
+function updateFeed(o, at = null) { // at: a picture that has just been drawn, wherever the player is by now
+  const change = o.change; delete o.change; delete o.drawn; const feeds = [...tabs].reverse().filter((x) => x.kind === 'feed'), t = at || (o.on ? feeds.find((x) => same(x.title, o.on) || same(x.data.cam, o.on)) : feeds.includes(cam) ? cam : feeds[0]); delete o.on; if (!t) return; if (change && !turning && !instant && !at && t.data.scene === 'build' && !t.data.pending) { const words = spoken; setTimeout(() => repaint(t, words, change)); } if (Array.isArray(o.add)) { o.things = [...(o.things || t.data.things || []), ...o.add].slice(-30); delete o.add; } if (o.camera && t.data.camera) o.camera = { ...t.data.camera, live: false, edge: false, ...o.camera }; if ('travel' in o || 'goal' in o) restart(t.data);
+  Object.assign(t.data, o); const fresh = t.data.pending && !bare(t.data); if (fresh) { delete t.data.pending; t.at = performance.now(); t.ok = undefined; } aloft(t.data); if (o.below && o.title) { t.title = str(o.title, 60); const b = t.card?.querySelector('.card-tx b'); if (b) b.textContent = t.title; if (active === t) renderTabs(); } t.shot = false; keep(t); if (active === t) { if (fresh) show(t); else { dress(t); game.feed = t.data; setPlace(t.data); } } else if (!claimed && !at) show(t); else if (!instant) { t.unseen = true; t.card?.classList.add('new'); renderTabs(); if (fresh) snap(t); } if (at) { if (fresh && !instant) play('feed'); return; } claimed = true; if (!instant && (o.pose || o.anomaly > .5)) play('static');
 }
 function renderTabs() {
   $('tabs').replaceChildren(...tabs.map((t) => { const b = el('button', t.unseen ? 'new' : '', t.title); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === active); if (t.unseen) b.title = 'Not opened yet'; b.onclick = () => show(t); return b; }));
@@ -214,20 +220,21 @@ function show(tab) {
   if (tab.unseen) { tab.unseen = false; tab.at = performance.now(); } tab.card?.classList.remove('new'); renderTabs();
   view.replaceChildren(); view.scrollTop = 0; tab.ui = null; cancelAnimationFrame(raf);
   if (tab.kind === 'doc') view.append(paper(tab.data)); else if (tab.kind === 'figure') view.append(...figure(tab.data)); else feedView(tab);
-  game.feed = tab.kind === 'feed' ? tab.data : { showing: tab.kind, title: tab.title }; setPlace(tab.kind === 'feed' ? tab.data : null); motor(false); if (stick) requestAnimationFrame(toEnd); if (tab.check && !busy && !instant) { const raw = tab.check; tab.check = ''; proof(raw, tab); }
+  game.feed = tab.kind === 'feed' ? tab.data : { showing: tab.kind, title: tab.title }; setPlace(tab.kind === 'feed' ? tab.data : null); motor(false); if (stick) requestAnimationFrame(toEnd); if (tab.data.pending && !tab.drawing && !turning && !instant) repaint(tab); else if (tab.check && !busy && !instant) { const raw = tab.check; tab.check = ''; proof(raw, tab); }
 }
 function feedView(tab) {
   aloft(tab.data);
   const vec = VECTOR_SCENES.has(tab.data.scene), scr = el('div', `screen${vec ? ' vec' : ''}`); let cv;
   if (vec) { cv = el('canvas'); cv.onclick = (e) => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = (tab.hits || []).find((q) => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h); if (h) submit(h.cmd); }; }
   else { if (!scene3d || scene3d.dead) scene3d = new SceneGL(el('canvas'), innerWidth < 860 ? 380 : 560); cv = scene3d.canvas; }
-  if (mode(tab.data)) { scr.tabIndex = 0; scr.classList.add('drive'); scr.setAttribute('aria-label', 'Live camera. Steer with the arrow keys.'); scr.onpointerdown = () => scr.focus({ preventScroll: true }); } scr.append(cv); if (!vec) scr.tabIndex = 0; const ui = { scr, tl: el('div', 'osd tl'), tr: el('div', 'osd tr'), bl: el('div', 'osd bl'), under: el('div', 'under') };
-  if (!vec) { scr.append(ui.tl, ui.tr, ui.bl); if (tab.data.scene === 'flir') scr.append(el('div', 'hair')); } tab.ui = ui; ui.spot = el('div', 'spotbar'); ui.spot.hidden = true; view.append(scr, ui.spot, ui.under); if (!vec && !scene3d.dead) optics(tab); dress(tab);
+  const wait = !!tab.data.pending; if (!vec) cv.style.visibility = wait ? 'hidden' : ''; if (!wait && mode(tab.data)) { scr.tabIndex = 0; scr.classList.add('drive'); scr.setAttribute('aria-label', 'Live camera. Steer with the arrow keys.'); scr.onpointerdown = () => scr.focus({ preventScroll: true }); } scr.append(cv); if (!vec) scr.tabIndex = 0; const ui = { scr, tl: el('div', 'osd tl'), tr: el('div', 'osd tr'), bl: el('div', 'osd bl'), under: el('div', 'under') };
+  if (!vec) { scr.append(ui.tl, ui.tr, ui.bl); if (tab.data.scene === 'flir') scr.append(el('div', 'hair')); } tab.ui = ui; ui.spot = el('div', 'spotbar'); ui.spot.hidden = true; view.append(scr, ui.spot, ui.under); if (wait) { waits(tab); scr.onclick = () => { if (tab.data.pending === 'failed') repaint(tab); }; } else if (!vec && !scene3d.dead) optics(tab); dress(tab);
   if (!vec && scene3d.dead) { ui.bl.textContent = 'NO CARRIER. This display needs WebGL.'; return; }
-  let prev = 0; const loop = (t) => { if (active !== tab) return; raf = requestAnimationFrame(loop); if (document.hidden || t - prev < 30) return; const dt = t - prev; prev = t; const age = (t - tab.at) / 1000; if (!vec) { const sec = Math.min(dt, 120) / 1000, by = tab.ok === true && age > 0.8 && cruise(tab.data, keys, sec), go = by || step(tab.data, keys, sec); if (calm && by) for (let i = 0; i < 1500 && cruise(tab.data, keys, 0.05); i++); if (go) steer(tab); if (go !== tab.going) { tab.going = go; motor(go, mode(tab.data) || 'ground'); } }
+  let prev = 0; const loop = (t) => { if (active !== tab) return; raf = requestAnimationFrame(loop); if (document.hidden || t - prev < 30) return; if (wait) { prev = t; clock(ui); return; } const dt = t - prev; prev = t; const age = (t - tab.at) / 1000; if (!vec) { const sec = Math.min(dt, 120) / 1000, by = tab.ok === true && age > 0.8 && cruise(tab.data, keys, sec), go = by || step(tab.data, keys, sec); if (calm && by) for (let i = 0; i < 1500 && cruise(tab.data, keys, 0.05); i++); if (go) steer(tab); if (go !== tab.going) { tab.going = go; motor(go, mode(tab.data) || 'ground'); } }
     if (vec) tab.hits = drawVector(cv, tab.data, age + 20, mouse, age); else { const ok = scene3d.draw(tab.data, age + 11, mouse); if (ok === true && age > 2 && scene3d.settled && !tab.data.recorded && !tab.shot && scene3d.goal.k < 1.02) still(tab, cv); marker(tab); if (ok !== tab.ok) { tab.ok = ok; ui.bl.dataset.wait = ok === 'wait' ? 'ACQUIRING PICTURE' : ok ? '' : 'NO PICTURE'; } if (dt < 1000) scene3d.pace(dt); clock(ui); } };
   raf = requestAnimationFrame(loop);
 }
+const waits = (tab) => { if (tab.ui) tab.ui.bl.dataset.wait = tab.data.pending === 'failed' ? 'NO PICTURE. CLICK TO TRY AGAIN' : 'ACQUIRING PICTURE'; };
 // Looking closer. The wheel, a pinch or the buttons zoom; dragging looks around; a click says what a thing is.
 function optics(tab) {
   const { scr } = tab.ui, g = scene3d.goal, own = tab.data.scene === 'build', touches = new Map(); Object.assign(g, { x: 0, y: 0, k: 1 }); Object.assign(scene3d.lens, g); tab.spot = null; let moved = 0, gap = 0;
@@ -264,7 +271,7 @@ function clock(ui) { const d = new Date(), p = (n, k = 2) => String(n).padStart(
 function dress(tab) {
   const { ui, data: d } = tab; if (!ui) return; ui.time = el('div'); ui.tl.replaceChildren(el('div', d.scene === 'object' || d.recorded ? '' : 'rec', `${d.recorded ? 'RECORDED  ' : ''}${str(d.cam || (d.scene === 'object' ? 'EVIDENCE PHOTOGRAPH' : 'LIVE'), 30)}`), el('div', '', str(d.title, 60))); ui.tr.replaceChildren(...(d.scene === 'object' ? [] : [ui.time])); ui.bl.replaceChildren(...(Array.isArray(d.osd) ? d.osd : []).slice(0, 5).map((x) => el('div', '', str(x, 60)))); clock(ui);
   ui.under.replaceChildren(); if (d.caption) ui.under.append(el('p', '', str(d.caption, 300)));
-  const how = mode(d); if (how) { // the wheel
+  const how = d.pending ? null : mode(d); if (how) { // the wheel
     const pad = el('div', 'pad'), key = (label, name, k, n) => { const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-label', name); const on = (e) => { e.preventDefault(); keys[k] = n; }, off = () => { if (keys[k] === n) keys[k] = 0; }; b.onpointerdown = on; b.onpointerup = b.onpointerleave = b.onpointercancel = off; b.onkeydown = (e) => { if (/^(Enter| )$/.test(e.key)) on(e); }; b.onkeyup = off; b.oncontextmenu = (e) => e.preventDefault(); return b; };
     pad.append(key('◀', 'turn left', 'side', -1), key('▲', 'ahead', 'ahead', 1), key('▼', 'back', 'ahead', -1), key('▶', 'turn right', 'side', 1)); if (how !== 'ground') pad.append(key('up', 'rise', 'rise', 1), key('down', 'sink', 'rise', -1));
     ui.wheel = el('span', 'dim'); ui.act = el('span', 'act'); pad.append(ui.wheel, ui.act); ui.under.append(pad); ui.said = ''; steer(tab, true);
@@ -279,7 +286,7 @@ addEventListener('keyup', (e) => { const k = KEY[e.key]; if (k && keys[k[0]] ===
 function steer(tab, fresh) { // what the machine is next to, and what can be done about it
   const { ui, data: d } = tab; if (!ui?.act) return; const n = near(d), c = d.camera || {}, go = c.edge && !n && !d.flight, k = `${n?.name}|${go}|${underWay(d)}`; ui.wheel.textContent = underWay(d) ? 'under way: any arrow key takes the wheel' : c.live || d.flight?.live ? `heading ${String(heading(d)).padStart(3, '0')}${d.flight ? `, ${Math.round(d.flight.y / 10) * 10} m up` : ''}` : 'click the picture and steer with the arrow keys'; if (!fresh && k === ui.said) return; ui.said = k;
   ui.act.replaceChildren(); const add = (t) => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => submit(`[${str(d.cam || d.title, 40)}] ${t}`); ui.act.append(b); };
-  if (n) add(d.flight ? `look down at ${n.name}` : n.way ? `go through the ${n.name}` : `examine the ${n.name}`); else if (go) add('keep going this way');
+  if (n) add(d.flight ? `look down at ${n.name}` : n.way ? `${/stairs|stair|ladder/i.test(n.name) ? 'take' : 'go through'} ${called(n)}` : `examine ${called(n)}`); else if (go) add('keep going this way');
 }
 view.addEventListener('pointermove', (e) => { const r = view.querySelector('.screen')?.getBoundingClientRect(); if (r) mouse = [clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), clamp(-((e.clientY - r.top) / r.height * 2 - 1), -1, 1)]; });
 
@@ -292,7 +299,7 @@ function columns() { const s = el('span', '', '0'.repeat(50)); s.style.cssText =
 function paper(d) {
   const desk = el('div', 'desk'), p = el('article', 'paper'); if (d.classification) p.append(el('div', 'cls', str(d.classification, 80))); if (d.stamp) p.append(el('div', 'stamp', str(d.stamp, 40)));
   const m = el('div', 'meta'); m.append(el('span', '', str(d.ref, 60)), el('span', '', str(d.date, 60))); p.append(m, el('h3', '', str(d.title, 140)));
-  if (d.photo && typeof d.photo === 'object' && GL_SCENES.has(d.photo.scene)) { const src = d.photoData || (d.photoData = photograph(d.photo)); if (src) { const f = el('figure'), i = el('img'); i.src = src; i.alt = str(d.photo.caption || 'Attached photograph', 100); i.className = 'photo'; i.tabIndex = 0; i.setAttribute('role', 'button'); i.title = 'Look closer'; const big = () => { const t = { kind: 'feed', data: { ...d.photo, cam: 'PHOTOGRAPH', recorded: true, plate: true }, title: str(d.photo.caption || `Photo: ${d.title || ''}`, 60), at: performance.now() }; tabs.push(t); if (tabs.length > 7) tabs.shift(); show(t); }; i.onclick = big; i.onkeydown = (e) => { if (e.key === 'Enter') big(); }; f.append(i); if (d.photo.caption) f.append(el('figcaption', '', str(d.photo.caption, 160))); p.append(f); } }
+  if (d.photo && typeof d.photo === 'object' && !known(d.photo.scene)) d.photo.scene = 'build'; if (bare(d.photo)) { if (!d.photo.failed) p.append(el('figure', 'coming', 'photograph still coming through')); } else if (d.photo && typeof d.photo === 'object' && GL_SCENES.has(d.photo.scene)) { const src = d.photoData || (d.photoData = photograph(d.photo)); if (src) { const f = el('figure'), i = el('img'); i.src = src; i.alt = str(d.photo.caption || 'Attached photograph', 100); i.className = 'photo'; i.tabIndex = 0; i.setAttribute('role', 'button'); i.title = 'Look closer'; const big = () => { const t = { kind: 'feed', data: { ...d.photo, cam: 'PHOTOGRAPH', recorded: true, plate: true }, title: str(d.photo.caption || `Photo: ${d.title || ''}`, 60), at: performance.now() }; tabs.push(t); if (tabs.length > 7) tabs.shift(); show(t); }; i.onclick = big; i.onkeydown = (e) => { if (e.key === 'Enter') big(); }; f.append(i); if (d.photo.caption) f.append(el('figcaption', '', str(d.photo.caption, 160))); p.append(f); } }
   p.append(el('div', 'body', String(d.body || '').trim())); if (d.note) p.append(el('div', 'note', str(d.note, 240))); if (d.classification) p.append(el('div', 'cls b', str(d.classification, 80))); desk.append(p); requestAnimationFrame(() => fitBody(p)); return desk;
 }
 
@@ -409,12 +416,12 @@ async function submit(text) {
   busy = true; brain.unlook?.(); disarm(); nextEvents = []; instant = true; await drained(); instant = false; hold = 0;
   history.push(text); hi = history.length; play('enter'); $('cmd').value = ''; mirror(); $('ask').classList.add('busy');
   hush(); lastMsg = null; out.append(game.chat ? youSaid(text) : el('div', 'ln you', `${game.state.prompt} ${text}`)); renderNext(); toEnd(); waiting(true);
-  const before = JSON.stringify({ ...game, log: undefined }); if (game.chat && !/^end chat$/i.test(text)) said(game, game.chat.name, text, true); trayOpen = ''; renderTalk(); seen = []; claimed = false; opened = []; if (active?.kind === 'feed' && tabs.includes(active)) cam = active; game.watching = cam && tabs.includes(cam) ? cam.title : ''; game.unseen = tabs.filter((t) => t.unseen).map((t) => t.title); const content = composeTurn(game, text, bootText(game), columns()); let raw = '', started = false; const parser = new Parser((i) => { if (!started && !(i.type === 'do')) { started = true; waiting(false); } emit(i); });
+  const before = JSON.stringify({ ...game, log: undefined }); if (game.chat && !/^end chat$/i.test(text)) said(game, game.chat.name, text, true); trayOpen = ''; renderTalk(); seen = []; claimed = false; opened = []; if (active?.kind === 'feed' && tabs.includes(active)) cam = active; game.watching = cam && tabs.includes(cam) ? cam.title : ''; game.unseen = tabs.filter((t) => t.unseen).map((t) => t.title); const content = composeTurn(game, text, bootText(game), columns()); let raw = '', started = false, told; const turned = new Promise((r) => { told = r; }); const parser = new Parser((i) => { if (!started && !(i.type === 'do')) { started = true; waiting(false); } emit(i); });
   let err = null;
   turning = true; try { await reply(content, (d) => { if (mine !== token) return; raw += d; parser.push(d); }); } catch (e) { err = e; console.warn('turn failed', e); }
-  if (mine !== token) return; parser.end(); await drained(); if (mine !== token) return; waiting(false); turning = false;
-  if (err || !raw.trim()) { const { log } = game; Object.assign(game, JSON.parse(before)); game.log = log; nextEvents = []; print((TROUBLE[err?.code] || ['!! SIGNAL INTERRUPTED', '~~ The reply was cut off. Repeat the command.']).join('\n')); if (err?.detail) print(`~~ ${str(err.detail, 240)}`); seen = []; renderState(); badge(); await drained(); $('cmd').value = text; mirror(); }
-  else { game.log.push({ role: 'user', content }, { role: 'assistant', content: raw }); flushPlaces(); settle(game); badge(); armEvents(); opened.forEach((t) => { if (t.kind === 'feed' && t !== active) t.check = raw; }); proof(raw).then(offstage); }
+  if (mine !== token) return; const art = !err && raw.trim() ? illustrate(raw, game.log.length + 1, text, turned) : null; parser.end(); await drained(); if (mine !== token) return; waiting(false); turning = false;
+  if (err || !raw.trim()) { const { log, fixes } = game; Object.assign(game, JSON.parse(before)); Object.assign(game, { log, fixes }); told(null); nextEvents = []; print((TROUBLE[err?.code] || ['!! SIGNAL INTERRUPTED', '~~ The reply was cut off. Repeat the command.']).join('\n')); if (err?.detail) print(`~~ ${str(err.detail, 240)}`); seen = []; renderState(); badge(); await drained(); $('cmd').value = text; mirror(); }
+  else { game.log.push({ role: 'user', content }, { role: 'assistant', content: raw }); flushPlaces(); settle(game); badge(); armEvents(); opened.forEach((t) => { if (t.kind === 'feed' && t !== active) t.check = raw; }); told(opened); art.then((mineToo) => (mineToo ? null : proof(raw))).then(offstage); }
   busy = false; save(); $('ask').classList.remove('busy'); renderNext(); toEnd(); if (!$('book').hidden) return; if (matchMedia('(pointer:fine)').matches) $('cmd').focus();
 }
 
@@ -455,7 +462,34 @@ async function reply(content, onText) {
 // The picture is compared with the words, and put right where they differ. What is put right
 // also goes into the record, so the story engine knows what is really on the monitor.
 function amend(tab, up) {
-  if (up.camera && (tab.data.auto || tab.data.camera?.live)) delete up.camera; if (!Object.keys(up).length) return false; const last = game.log[game.log.length - 1]; if (last?.role !== 'assistant') return false; up = { on: tab.title, ...up }; run('update', JSON.parse(JSON.stringify(up))); const line = `@@update ${JSON.stringify(up)}`; last.content = `${last.content.replace(/\s+$/, '')}\n${line}\n`; game.fixes = [...(game.fixes || []), { at: game.log.length - 1, line }].slice(-60); flushPlaces(); save(); return true;
+  if (up.camera && (tab.data.auto || tab.data.camera?.live)) delete up.camera; if (!Object.keys(up).length) return false; if (game.log[game.log.length - 1]?.role !== 'assistant') return false; up = { on: tab.title, ...up }; run('update', JSON.parse(JSON.stringify(up))); inscribe(game.log.length - 1, up); flushPlaces(); save(); return true;
+}
+function inscribe(at, up) { // what a picture became belongs to the reply it came with
+  const m = game.log[at]; if (m?.role !== 'assistant') return; const line = `@@update ${JSON.stringify(up)}`; m.content = `${m.content.replace(/\s+$/, '')}\n${line}\n`; game.fixes = [...(game.fixes || []), { at, line }].slice(saves.kind === 'files' ? -800 : -60); saves.amended(game, at);
+}
+
+// The words are finished: now the pictures they ask for are drawn, from the words alone.
+async function sketch(job, words, others, asked = '') {
+  const tab = job.kind === 'photo' ? null : [...tabs].reverse().find((t) => t.kind === 'feed' && same(t.title, job.title)); if (job.kind === 'change' && (!tab || tab.data.scene !== 'build' || tab.data.pending || tab.data.recorded)) return null;
+  const atlas = game.atlas || [], here = atlas.filter((p) => same(p.name, job.title) || (job.ask.cam && p.feed.includes(JSON.stringify(job.ask.cam)))), before = job.kind === 'feed' ? [...new Set([...here, ...recall(game, `${job.title} ${asked}`)])].filter((p) => p.feed && !bare(JSON.parse(p.feed))).slice(-2) : [];
+  const brief = drawBrief(job, { words, others, before, now: tab?.data, where: [game.state.node, game.state.place].filter(Boolean).join('. ').slice(0, 700) }), mine = token;
+  for (let i = 0; i < 3 && mine === token; i++) { try { const up = readDraw(await brain.draw(brief), job); if (up) return up; console.warn('picture could not be read'); } catch (e) { slow(e); console.warn('picture not drawn', e?.code || e); if (e?.code !== 'rate_limited' && e?.code !== 'upstream') return null; await nap(e.code === 'rate_limited' ? 12000 * (i + 1) : 1500); } } return null;
+}
+function deliver(job, up, tab, at) {
+  if (job.kind === 'photo') { const photo = up ? { ...job.ask, ...up } : { ...job.ask, failed: true }; if (tab) { tab.data.photo = photo; delete tab.data.photoData; keep(tab); if (active === tab) show(tab); } if (up) inscribe(at, { on: job.title, photo }); save(); return; }
+  if (tab) tab.drawing = false; if (!up) { if (job.kind === 'feed' && tab) { tab.data.pending = 'failed'; waits(tab); } return; } if (up.camera && job.kind === 'change' && (tab?.data.auto || tab?.data.camera?.live)) delete up.camera;
+  if (tab) { seen = []; updateFeed(JSON.parse(JSON.stringify(up)), tab); } else if (job.kind === 'feed') seen = [{ ...job.ask, ...up }]; const list = seen; seen = []; if (keeping) list.forEach((d) => { const e = remember(game, d, false, when()); if (e?.isNew) { delete e.isNew; record(game, 'place', e.name, `place:${e.name}`, when()); } }); if (at >= 0) inscribe(at, { on: job.title, ...up }); save(); badge();
+}
+async function illustrate(raw, at, asked, turned) { // true if the picture in view was drawn and checked here
+  const mine = token, list = brain.draw ? commissions(raw, known, game.watching).slice(0, 4) : [], words = prose(raw); let did = false;
+  for (const job of list) {
+    const others = list.filter((x) => x !== job && x.kind === 'feed').map((x) => x.title), up = job.kind === 'change' && !(await turned) ? null : await sketch(job, words, others, asked), now = await turned; if (mine !== token || !now) return did;
+    const kind = job.kind === 'photo' ? 'doc' : 'feed', tab = now.find((t) => t.kind === kind && same(t.title, job.title)) || [...tabs].reverse().find((t) => t.kind === kind && same(t.title, job.title)); deliver(job, up, tab, at); if (up && kind === 'feed' && tab) { if (tab === active && !busy) { did = true; await proof(raw, tab); } else tab.check = raw; }
+  } return did;
+}
+async function repaint(tab, words = null, change = '') { // a picture that never came, or one that a timed event brings
+  if (tab.drawing || !brain.draw || !game) return; const mine = token, at = words === null ? tab.entry : -1; tab.drawing = true; if (tab.data.pending) { tab.data.pending = true; waits(tab); }
+  const job = change ? { kind: 'change', title: tab.title, ask: { change } } : { kind: 'feed', title: tab.title, ask: { ...tab.data, pending: undefined } }, up = await sketch(job, words ?? prose(game.log[at]?.content || ''), []); if (mine === token) deliver(job, up, tab, at);
 }
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 async function frames(tab) { // two frames a second apart, as the player sees them, or nothing while they are zoomed in or looking elsewhere
@@ -464,7 +498,7 @@ async function frames(tab) { // two frames a second apart, as the player sees th
 }
 const checks = { done: 0, fixed: 0, failed: '' }; // since the page was opened; the Games window shows it
 async function proof(raw, tab = active) {
-  const others = [...raw.matchAll(/^@@feed\s+(\{.*\})\s*$/gm)].map((x) => { try { const o = JSON.parse(x[1]); return str(o.title || o.cam || o.scene, 60); } catch { return ''; } }).filter((x) => x && x !== tab?.title), words = prose(raw), mine = token, turn = game.turn; if (!tab || tab.kind !== 'feed' || tab.data.recorded || !GL_SCENES.has(tab.data.scene) || game.over) return; const here = () => mine === token && turn === game.turn && !busy && active === tab && tabs.includes(tab); const later = () => { if (mine === token && active !== tab && !tab.retried) { tab.retried = true; tab.check = raw; } };
+  const others = [...raw.matchAll(/^@@feed\s+(\{.*\})\s*$/gm)].map((x) => { try { const o = JSON.parse(x[1]); return str(o.title || o.cam || o.scene, 60); } catch { return ''; } }).filter((x) => x && x !== tab?.title), words = prose(raw), mine = token, turn = game.turn; if (!tab || tab.kind !== 'feed' || tab.data.pending || tab.data.recorded || !GL_SCENES.has(tab.data.scene) || game.over) return; const here = () => mine === token && turn === game.turn && !busy && active === tab && tabs.includes(tab); const later = () => { if (mine === token && active !== tab && !tab.retried) { tab.retried = true; tab.check = raw; } };
   if (!/^@@(feed|update)\b/m.test(raw) && !(words.length > 60 && !/^@@(doc|figure)\b/m.test(raw))) return;
   try {
     const quick = settled(tab.data, others.length ? '' : words); await nap(0); if (quick && here()) amend(tab, quick); if (!brain.look || easy()) return;
@@ -542,11 +576,18 @@ async function begin() { save(); reset(); game = newGame(); claim(game.id); hist
 const RECENT = 30; // turns put back on the screen; the notebook holds the rest
 async function resume(g) {
   reset(); game = g; turning = true; enter(); g.state.goal ||= 'Pick up where you left off.'; const fresh = !g.book; keeping = rebuilt = fresh; if (fresh) { g.book = blankBook(); g.atlas = []; } (g.atlas || []).forEach((p) => p.thumb && stills.set(p.name, p.thumb)); const turns = g.log.length / 2, first = fresh ? 0 : Math.max(0, g.log.length - RECENT * 2); if (fresh) g.turn = 0; const keep = JSON.parse(JSON.stringify({ state: g.state, ...(fresh ? {} : { evidence: g.evidence }), chat: g.chat || null, sinceFeed: g.sinceFeed, over: g.over })); instant = true; g.chat = null; if (!first) print(bootText(g)); else { print(`~~ The latest ${RECENT} of ${turns} turns.`); const l = el('div', 'ln ref'), b = el('button', '', '[ read everything before this ]'); b.type = 'button'; b.onclick = () => nb.open('record', first / 2); l.append(b); out.append(l); }
-  g.log.forEach((m, i) => { if (i < first) return; if (m.role === 'user') { if (fresh) emit({ type: 'do', name: 'turn', value: i / 2 + 1 }); const t = /<player>([\s\S]*)<\/player>/.exec(m.content), w = /an @@update changes ("(?:[^"\\]|\\.)*")/.exec(m.content); let on = ''; try { on = w ? JSON.parse(w[1]) : ''; } catch { /* none */ } emit({ type: 'do', name: 'watching', value: on }); emit({ type: 'line', voice: 'you' });  emit({ type: 'text', text: `> ${t ? t[1] : ''}` }); emit({ type: 'newline' }); } else { print(m.content); (g.events || []).filter((e) => e.after === i + 1).forEach((e) => print(e.text)); } });
-  const mine = token; await drained(); if (mine !== token) return; instant = false; turning = false; hold = 0; nextEvents = []; Object.assign(game, keep); game.turn = turns; if (fresh) { flushPlaces(); settle(game); game.book.fresh = 0; save(); } keeping = true; rebuilt = false; seen = []; renderState(); badge(); mirror(); toEnd(); cmd.focus(); if (game.life?.down) { const b = el('button', '', 'Wake up'); b.type = 'button'; b.onclick = () => { if (game.life.down) submit('wake up'); }; ([...document.querySelectorAll('.death')].pop() || out).append(b); toEnd(); } else if (!game.over) print(`~~ line restored.${game.state.known ? `\nWhere you were: ${game.state.known}` : ''}`);
+  g.log.forEach((m, i) => { if (i < first) return; if (m.role === 'user') { if (fresh) emit({ type: 'do', name: 'turn', value: i / 2 + 1 }); const t = /<player>([\s\S]*)<\/player>/.exec(m.content), w = /an @@update changes ("(?:[^"\\]|\\.)*")/.exec(m.content); let on = ''; try { on = w ? JSON.parse(w[1]) : ''; } catch { /* none */ } emit({ type: 'do', name: 'watching', value: on }); emit({ type: 'do', name: 'entry', value: i + 1 }); emit({ type: 'line', voice: 'you' });  emit({ type: 'text', text: `> ${t ? t[1] : ''}` }); emit({ type: 'newline' }); } else { print(m.content); (g.events || []).filter((e) => e.after === i + 1).forEach((e) => print(e.text)); } });
+  const mine = token; await drained(); if (mine !== token) return; instant = false; turning = false; entry = -1; hold = 0; nextEvents = []; Object.assign(game, keep); if (active?.data.pending) setTimeout(() => active?.data.pending && repaint(active)); game.turn = turns; if (fresh) { flushPlaces(); settle(game); game.book.fresh = 0; save(); } keeping = true; rebuilt = false; seen = []; renderState(); badge(); mirror(); toEnd(); cmd.focus(); if (game.life?.down) { const b = el('button', '', 'Wake up'); b.type = 'button'; b.onclick = () => { if (game.life.down) submit('wake up'); }; ([...document.querySelectorAll('.death')].pop() || out).append(b); toEnd(); } else if (!game.over) print(`~~ line restored.${game.state.known ? `\nWhere you were: ${game.state.known}` : ''}`);
 }
 let coverRaf = 0;
 { // the cover: a live feed, before you are supposed to have one
+  // A copy can't look anything up elsewhere, so it asks the original page, which knows the newest version.
+  const HOME_PAGE = 'https://claude.ai/artifact/KMMxQcDxSNU92UaYq5ySiC', mineIs = /[\d.]+/.exec(document.querySelector('.version').textContent)[0], num = (v) => v.split('.').reduce((n, x) => n * 1000 + Number(x), 0), note = $('upgrade'), tell = (b, t) => { note.replaceChildren(el('b', '', b), ` ${t}`); note.hidden = false; };
+  const from = /^#from-(\d+)-(\d+)-(\d+)$/.exec(location.hash)?.slice(1).join('.'); if (from) { if (num(from) < num(mineIs)) tell(`Your copy is version ${from}. The newest is ${mineIs}.`, 'To get it, press Duplicate at the top of this page, then start a new game in the fresh copy.'); else tell(`Your copy is up to date.`, `Version ${from} is the newest there is.`); }
+  document.querySelectorAll('.newer').forEach((a) => {
+    a.href = `${HOME_PAGE}#from-${mineIs.replaceAll('.', '-')}`; const made = new Date(`${a.dataset.date}T12:00`); if (Date.now() - made > 14 * 864e5) a.textContent = `This copy is from ${made.toLocaleDateString([], { day: 'numeric', month: 'long' })}. Is there a newer version?`;
+    if (!window.claude?.use) a.onclick = async (e) => { e.preventDefault(); $('games').close(); try { const v = JSON.parse(await (await fetch('https://raw.githubusercontent.com/novaspivack/omega_system/main/package.json', { cache: 'no-store' })).text()).version; if (num(v) > num(mineIs)) tell(`Version ${v} is out. This is ${mineIs}.`, 'To get it, stop the server, run "git pull" and "npm install" in the game\'s folder, and start it again.'); else tell('You have the newest version.', `This is ${mineIs}.`); } catch { tell('GitHub could not be reached.', 'Try again when you are online.'); } if ($('cover').hidden) print(`~~ ${note.textContent}`); };
+  });
   brain.able?.().then((yes) => { $('visitor').hidden = yes; $('connect').hidden = !yes; });
   $('connect').onclick = () => begin(); const [latest] = await saves.list().catch(() => []); if (latest) { $('resume').hidden = $('games-open').hidden = false; $('resume').onclick = async () => { await openGame(latest.id); if (!game) showGames(); }; }
   const c = $('cover-cv'), gl = new SceneGL(c, 480), pick = [{ scene: 'hangar', craft: 'saucer', crew: 3, light: 'dim', count: 1 }, { scene: 'hangar', craft: 'triangle', crew: 2, light: 'dim', count: 2 }, { scene: 'vista', place: 'moon', structure: 'spires', figure: true }, { scene: 'hangar', craft: 'orb', crew: 4, light: 'dim' }][Math.floor(Math.random() * 4)]; let prev = 0, m = [0, 0];

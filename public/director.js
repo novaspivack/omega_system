@@ -1,5 +1,6 @@
 import { search, story, pick } from './archive.js';
 import { report } from './drive.js';
+import { bare, gist } from './artist.js';
 // Everything that makes one playthrough differ from the next, and the pacing
 // engine that nudges the game master turn by turn. No DOM in here.
 
@@ -549,14 +550,14 @@ function classify(s) {
 const words = (s) => [...new Set(String(s || '').toLowerCase().match(/[a-z0-9]{2,}/g) || [])].filter((w) => !/^(the|and|camera|cam|view|show|open|room|level|look|from|into|go|to|of|in|on|at|back)$/.test(w));
 export function remember(game, f, last = true, at = Date.now()) {
   game.atlas ??= []; const s = game.state, top = (n) => String(n || '').split('/')[0].trim(); if (!f?.scene || f.recorded || !(f.title || f.cam)) return null;
-  const { photoData, ...feed } = f, name = String(f.title || f.cam).slice(0, 60), old = game.atlas.findIndex((x) => x.name === name && top(x.node) === top(s.node)), raw = JSON.stringify(feed);
-  const was = old >= 0 ? game.atlas.splice(old, 1)[0] : null; const e = { name, node: s.node, about: (last && s.place) || was?.about || '', caption: String(f.caption || was?.caption || '').slice(0, 200), at: was?.at ?? at, turn: was?.turn ?? game.turn, thumb: was?.thumb, feed: raw.length < 9000 ? raw : was?.feed || '' }; if (!was) e.isNew = true; game.atlas.push(e); if (game.atlas.length > 700) game.atlas.shift(); return e;
+  const { photoData, pending, seen, ...feed } = f, name = String(f.title || f.cam).slice(0, 60), old = game.atlas.findIndex((x) => x.name === name && top(x.node) === top(s.node)), raw = JSON.stringify(feed);
+  const was = old >= 0 ? game.atlas.splice(old, 1)[0] : null; const e = { name, node: s.node, about: (last && s.place) || was?.about || '', caption: String(f.caption || was?.caption || '').slice(0, 200), at: was?.at ?? at, turn: was?.turn ?? game.turn, thumb: was?.thumb, feed: bare(feed) && was?.feed ? was.feed : raw.length < 9000 ? raw : was?.feed || '' }; if (!was) e.isNew = true; game.atlas.push(e); if (game.atlas.length > 700) game.atlas.shift(); return e;
 }
-function recall(game, text) {
+export function recall(game, text) {
   const now = String(game.feed?.title || game.feed?.cam || ''), ask = words(text), back = /\b(back|return|again|leave|exit)\b/i.test(text), all = (game.atlas || []).filter((x) => x.name !== now);
   const hits = all.map((x) => { const w = words(x.name), n = w.filter((y) => ask.includes(y)).length; return { x, s: w.length ? n / w.length : 0 }; }).filter((h) => h.s >= 0.5).sort((a, b) => b.s - a.s).slice(0, 2).map((h) => h.x);
   if (!hits.length && back && all.length) hits.push(all[all.length - 1]);
-  return hits.map((x) => `<place name="${x.name}" where="${x.node}">${x.about ? `${x.about}\n` : ''}${x.feed.slice(0, 5000)}</place>`).join('\n');
+  return hits;
 }
 
 // Compose the message for one turn. Mutates the pacing counters.
@@ -614,7 +615,7 @@ export function composeTurn(game, input, boot, columns = 76) {
     game.chat ? `chat open with ${game.chat.name}${game.chat.role ? `, ${game.chat.role}` : ''}` : 'no chat open',
     game.state.goal ? `goal on screen: ${game.state.goal}` : '',
     `turns since a visual: ${game.sinceFeed - 1}`,
-    game.feed ? `on the monitor now: ${JSON.stringify(game.feed).slice(0, game.feed.scene === 'build' ? 1600 : 420)}` : 'monitor: nothing open',
+    game.feed ? `on the monitor now: ${JSON.stringify(gist(game.feed)).slice(0, game.feed.scene === 'build' ? 1600 : 420)}` : 'monitor: nothing open',
     game.watching ? `an @@update changes ${JSON.stringify(game.watching)}` : '',
     game.unseen?.length ? `waiting as cards, NOT yet opened by the player: ${game.unseen.join('; ')}` : '',
     game.feed && game.chat ? `the player is looking at "${String(game.feed.title || game.feed.cam || 'a camera').slice(0, 60)}" while talking to ${game.chat.name}: if the talk is about any other place, name that place, or show it` : '',
@@ -651,7 +652,7 @@ export function composeTurn(game, input, boot, columns = 76) {
     out += `<plan>\n${game.plan.text}\n</plan>\n`;
     game.plan.delivered = true;
   }
-  const seen = recall(game, text); if (seen) out += `${seen}\n`;
+  const looks = (x) => { try { return JSON.stringify(gist(JSON.parse(x.feed))); } catch { return ''; } }; for (const x of recall(game, text)) out += `<place name="${x.name}" where="${x.node}">${x.about ? `${x.about}\n` : ''}${looks(x)}</place>\n`;
   return `${out}${woke}<director>${line}</director>\n<player>${text}</player>`;
 }
 

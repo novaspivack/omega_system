@@ -36,10 +36,11 @@ function nowhere() { const m = new Map(); return { kind: 'none', list: async () 
 export async function openSaves() {
   let s = null; if (!window.claude?.use) try { s = await files(); } catch { /* not the local server */ }
   if (!s) try { s = await browser(); await s.list(); } catch (e) { console.warn('no saved games here', e); s = nowhere(); }
-  const have = new WeakMap(), dirty = new Set(); let writing = null, trouble = () => {};
-  const flush = async () => { while (dirty.size) { const [g] = dirty; dirty.delete(g); try { have.set(g, await s.put(g, have.get(g) || 0)); trouble(null); } catch (e) { console.warn('save failed', e); trouble(e); } } writing = null; };
+  const have = new WeakMap(), redo = new WeakMap(), dirty = new Set(); let writing = null, trouble = () => {};
+  const flush = async () => { while (dirty.size) { const [g] = dirty; dirty.delete(g); const from = Math.min(have.get(g) || 0, redo.get(g) ?? Infinity); redo.delete(g); try { have.set(g, await s.put(g, from)); trouble(null); } catch (e) { console.warn('save failed', e); trouble(e); } } writing = null; };
   await old(s);
   return {
+    amended(g, at) { if (s.kind === 'browser') redo.set(g, Math.min(redo.get(g) ?? Infinity, Math.floor(at / 2))); }, // a stored reply was added to: write that turn again
     kind: s.kind, list: async () => (await s.list()).sort((a, b) => b.at - a.at), remove: (id) => s.remove(id),
     save(g) { if (g?.log.length) { dirty.add(g); writing ||= flush(); } }, settled: () => writing || Promise.resolve(), onTrouble(f) { trouble = f; },
     async load(id) { const g = await s.load(id); if (g) have.set(g, Math.floor(g.log.length / 2)); return g; },

@@ -38,8 +38,8 @@ const SENT = ['hips', 'chest', 'head', 'hr', 'hu', 'face', ...['right', 'left'].
 export function figure(id, t, js, { thin = 1, big = 1, hat = 0, bald = 0 } = {}) {
   const name = Object.fromEntries(SENT.map((k, i) => [k, js.length > 1 ? `j${id}x${i}` : V(js[0][k])])), J = (k) => name[k], r = (x) => F(x * thin); let decl = '', set = '';
   if (js.length > 1) { const beat = Math.max(0.12, Math.min(20, +t.beat || 0.8)), n = js.length; decl = `vec3 ${SENT.map((_, i) => `j${id}x${i}`).join(',')};`; set = `{float a=mod(uT/${F(beat)},${F(n)});${js.map((_, i) => `float s${i}=smoothstep(${F(i)},${F(i + 1)},a);`).join('')}${SENT.map((k, i) => `j${id}x${i}=${V(js[0][k])}${js.map((j, m) => { const d = sub(js[(m + 1) % n][k], j[k]); return len(d) > 1e-4 ? `+${V(d)}*s${m}` : ''; }).join('')};`).join('')}}`; }
-  const side = (s, shoe) => `r=mn(r,min(cap(p,${J(`${s}_hip`)},${J(`${s}_knee`)},${r(0.078)}),cap(p,${J(`${s}_knee`)},${J(`${s}_foot`)},${r(0.056)})),12.);r=mn(r,smin(cap(p,${J(`${s}_heel`)},${J(`${s}_toe`)},${r(0.046)}),length(p-${J(`${s}_foot`)})-${r(0.05)},.03),${shoe}.);
- r=mn(r,min(cap(p,${J(`${s}_shoulder`)},${J(`${s}_elbow`)},${r(0.052)}),cap(p,${J(`${s}_elbow`)},mix(${J(`${s}_elbow`)},${J(`${s}_hand`)},.84),${r(0.041)})),21.);r=mn(r,cap(p,mix(${J(`${s}_elbow`)},${J(`${s}_hand`)},.9),mix(${J(`${s}_elbow`)},${J(`${s}_hand`)},1.12),${r(0.036)}),22.);`;
+  const side = (s, shoe) => `r=mn(r,smin(limb(p,${J(`${s}_hip`)},${J(`${s}_knee`)},${r(0.082)},${r(0.055)}),limb(p,${J(`${s}_knee`)},${J(`${s}_foot`)},${r(0.053)},${r(0.043)}),.02),12.);r=mn(r,smin(cap(p,${J(`${s}_heel`)},${J(`${s}_toe`)},${r(0.046)}),length(p-${J(`${s}_foot`)})-${r(0.05)},.03),${shoe}.);
+ r=mn(r,min(limb(p,${J(`${s}_shoulder`)},${J(`${s}_elbow`)},${r(0.054)},${r(0.042)}),limb(p,${J(`${s}_elbow`)},mix(${J(`${s}_elbow`)},${J(`${s}_hand`)},.84),${r(0.041)},${r(0.034)})),21.);r=mn(r,cap(p,mix(${J(`${s}_elbow`)},${J(`${s}_hand`)},.9),mix(${J(`${s}_elbow`)},${J(`${s}_hand`)},1.12),${r(0.036)}),22.);`;
   const hd = `vec3 e=p-${J('head')},h=vec3(dot(e,${J('hr')}),dot(e,${J('hu')}),dot(e,${J('face')}))/${F(big)};`, alien = thin < 1;
   return { decl, set, src: `vec2 b${id}(vec3 p){p.y+=.004*sin(uT*1.3+${F(id)});vec2 r=vec2(9.,0.);
  float to=min(cap(p,mix(${J('chest')},${J('right_shoulder')},.55),mix(${J('hips')},${J('right_hip')},.7),${r(0.108)}),cap(p,mix(${J('chest')},${J('left_shoulder')},.55),mix(${J('hips')},${J('left_hip')},.7),${r(0.108)}));to=smin(to,cap(p,${J('right_shoulder')},${J('left_shoulder')},${r(0.066)}),.07);to=smin(to,cap(p,mix(${J('chest')},${J('hips')},.12),mix(${J('chest')},${J('hips')},.95),${r(0.112)}),.05);to=smin(to,cap(p,${J('right_hip')},${J('left_hip')},${r(0.098)}),.06);r=mn(r,to,11.);
@@ -69,6 +69,12 @@ export function turnTo(list, extent, together = true) {
   if (together) for (const a of list) for (const b of list) { if (a === b || !posed(a) || !posed(b) || a.repeat || b.repeat || a.on || b.on || frames(a)[0].front || frames(b)[0].front) continue; const p = extent(a), q = extent(b), d = Math.hypot(p.at[0] - q.at[0], p.at[2] - q.at[2]); if (d > 1.3 || d < 0.1) continue; const ya = Number(Array.isArray(a.turn) ? a.turn[0] : a.turn) || 0, yb = Number(Array.isArray(b.turn) ? b.turn[0] : b.turn) || 0, wa = way(a, q), wb = way(b, p); if (off(ya, wa) > 135 && off(yb, wb) > 135) { set(a, wa); set(b, wb); } } // two people doing something together, turned the wrong way round
 }
 
+// Whoever can't reach with an arm alone bends or leans towards it, unless the chest was placed on purpose.
+function lean(plain, p, b) {
+  let j = joints(plain); if (!/hand/.test(p) || Array.isArray(b.chest) || Array.isArray(b.front)) return j; const s = p.split('_')[0];
+  for (let i = 0; i < 6; i++) { const gap = sub(plain[p], j[`${s}_shoulder`]), over = len(gap) - REACH * 0.97; if (over < 0.01 || over > 1) break; const down = Math.min(over, 0.4); plain.hips = add(plain.hips || j.hips, [0, gap[1] < -0.3 ? -down * 0.12 : 0, gap[1] < -0.3 ? -down * 0.25 : 0]); plain.chest = add(j.chest, unit(gap), over * 1.3); j = joints(plain); } return j;
+}
+
 // Works out every body and everything somebody holds. list: the things of one picture; extent: how big each is.
 export function settleBodies(list, extent, kindOf, fixed, together) {
   turnTo(list, extent, together);
@@ -82,9 +88,13 @@ export function settleBodies(list, extent, kindOf, fixed, together) {
         if (p !== 'face' && (OWN[w] || other)) { const [base, d] = other ? [other, [0, 0.02, 0.05]] : OWN[w], q = j[/knee|foot|shoulder/.test(base) ? `${s}_${base}` : base]; const fr = j.face, hr = j.hr, hu = j.hu; plain[p] = base === 'head' ? add(add(add(q, hr, d[0] * m), hu, d[1]), fr, d[2]) : add(q, [d[0] * m, d[1], d[2]]); plain[p] = add(plain[p], off); j = joints(plain); continue; }
         const it = named(list, g.to, t); if (!it) continue; const box = extent(it); if (!box.w) continue;
         if (p === 'face') { const q = inward(t, [box.at[0], box.at[1] + box.h * (/person|being|astronaut/.test(box.is) ? 0.92 : 0.5), box.at[2]], k); plain.face = unit(sub(q, j.head), [0, 0, 1]); j = joints(plain); continue; }
+        const place = OWN[word(g.part).replace(/^(right|left) /, '')] || (/hand$/.test(word(g.part)) && ['hand', [0, 0.02, 0.03]]); if (place && kindOf(it) !== undefined && /^(person|being|astronaut)$/.test(box.is)) { // a part of somebody else
+          const o = it.joints?.[0] || joints(posed(it) ? Object.fromEntries(Object.entries(frames(it)[0]).filter(([, v]) => Array.isArray(v))) : standing(it)), side = /^left/.test(word(g.part)) ? 'left' : 'right', [base, d] = place, q = o[/knee|foot|shoulder|hand/.test(base) ? `${side}_${base}` : base], up = unit(sub(o.chest, o.hips)), fr = square(o.face, up, [0, 0, 1]), at = base === 'head' ? add(add(add(q, o.hr, d[0]), o.hu, d[1]), o.face, d[2]) : add(add(add(q, up, d[1]), Array.isArray(frames(it)[0]?.front) ? unit(frames(it)[0].front) : fr, d[2]), cross(up, fr), d[0]);
+          plain[p] = add(inward(t, outward(it, at, scaleOf(it, kindOf(it))), k), off); j = lean(plain, p, b); continue;
+        }
         const foot = /foot/.test(p), root = j[`${s}_${foot ? 'hip' : 'shoulder'}`], from = outward(t, root, k); if (!foot && Number.isFinite(+g.height)) from[1] = box.at[1] + +g.height; let q = nearest(box, from); const gap = (Number.isFinite(+g.gap) ? +g.gap : 0) + 0.05 * k, dir = unit(sub(from, q), [0, 0, -1]); q = add(add(q, dir, gap), off); // just at the surface, on this side of it
         const a = outward(t, root, k), short = Math.hypot(...sub(q, a)) - (foot ? LEG : REACH) * k * 0.93; if (short > 0 && !shifted && !fixed && !t.repeat && !t.move) { const h = [q[0] - a[0], 0, q[2] - a[2]], l = len(h); if (l > 0.2) { t.at = add([0, 1, 2].map((n) => Number(t.at?.[n]) || 0), h, Math.min(short / l + 0.02, 0.97)).map((x) => Math.round(x * 100) / 100); shifted = true; } } // step closer, if it is out of reach
-        plain[p] = inward(t, q, k); j = joints(plain);
+        plain[p] = inward(t, q, k); j = lean(plain, p, b);
       }
       return j;
     }); t.joints = real.map((j) => Object.fromEntries(Object.entries(j).map(([a, v]) => [a, round(v)])));

@@ -198,7 +198,7 @@ function matOf(name, col, dflt = 'plain') { const k = pick(MATS, name, dflt), m 
 
 function wearing(t) { // colours of a freely posed body, part by part; "none" is bare
   const w = t.wear && typeof t.wear === 'object' ? t.wear : {}, skin = color(t.skin, [0.72, 0.5, 0.38]), c = (v, d) => (word(v) === 'none' || word(v) === 'bare' ? V(skin) : v ? V(color(v, [0.3, 0.3, 0.3])) : d), sh = 'vec3(.07,.055,.05)';
-  return `else if(k<2.5)cl=vec3(.02);else if(k>21.5)cl=${c(w.gloves, V(skin))};else if(k>20.5)cl=${c(w.sleeves ?? w.top, 'cl')};else if(k>18.5&&k<19.5)cl=${c(w.left_shoe ?? w.shoes, sh)};else if(k>17.5&&k<18.5)cl=${c(w.right_shoe ?? w.shoes, sh)};${w.top ? `if(k>10.5&&k<11.5)cl=${c(w.top, 'cl')};` : ''}${w.legs ? `if(k>11.5&&k<12.5)cl=${c(w.legs, 'cl')};` : ''}${w.hair && word(w.hair) !== 'none' ? `if(k>13.5&&k<14.5)cl=${c(w.hair, sh)};` : ''}`;
+  return `else if(k<2.5)cl=vec3(.02);else if(k>21.5)cl=${c(w.gloves, V(skin))};else if(k>14.5&&k<15.5)cl=${w.hat ? c(w.hat, 'cl') : 'cl'};else if(k>20.5)cl=${c(w.sleeves ?? w.top, 'cl')};else if(k>18.5&&k<19.5)cl=${c(w.left_shoe ?? w.shoes, sh)};else if(k>17.5&&k<18.5)cl=${c(w.right_shoe ?? w.shoes, sh)};${w.top ? `if(k>10.5&&k<11.5)cl=${c(w.top, 'cl')};` : ''}${w.legs ? `if(k>11.5&&k<12.5)cl=${c(w.legs, 'cl')};` : ''}${w.hair && word(w.hair) !== 'none' ? `if(k>13.5&&k<14.5)cl=${c(w.hair, sh)};` : ''}`;
 }
 export function compose(feed, HEAD, PERSON) {
   const f = feed || {}, sky = f.sky && typeof f.sky === 'object' ? f.sky : {}, lib = new Set(), setup = [], ripples = [], fns = [], calls = [], mats = []; let slope = 0.9, n = 0;
@@ -265,7 +265,7 @@ export function compose(feed, HEAD, PERSON) {
     if (t.passBy) { lines.push(`q.z+=mod(uT*${F(t.passBy[0])},${F(t.passBy[1])});`); bound += t.passBy[1]; }
     const pre = [];
     if (yaw) pre.push(`q.xz=rot(${F(-yaw)})*q.xz;`); if (pitch) pre.push(`q.yz=rot(${F(pitch)})*q.yz;`); if (roll) pre.push(`q.xy=rot(${F(roll)})*q.xy;`); if (mv === 'walk') { const g = gait(t); bound += g.range; pre.push(`{float a=mod(max(uT-11.,0.)*${F(g.speed / g.range)}+${F(g.h)},2.);q.z+=(a<1.?a:2.-a)*${F(g.range)};q.xz=rot(3.14159*(smoothstep(${F(-g.h)},${F(g.h)},a)+smoothstep(${F(1 - g.h)},${F(1 + g.h)},a)+smoothstep(${F(2 - g.h)},${F(2 + g.h)},a)-1.))*q.xz;}`); } if (mv === 'spin') pre.push(`q.xz=rot(uT*${F(0.35 * sp)})*q.xz;`);
-    const rep = t.repeat && typeof t.repeat === 'object' && !Array.isArray(t.repeat) ? t.repeat : null, sc = t.scatter && typeof t.scatter === 'object' ? t.scatter : Number.isFinite(+t.scatter) && t.scatter ? { count: t.scatter } : null; let edge = '', endless = '';
+    const rep = t.repeat && typeof t.repeat === 'object' && !Array.isArray(t.repeat) ? t.repeat : null, sc = t.scatter && typeof t.scatter === 'object' ? t.scatter : Number.isFinite(+t.scatter) && t.scatter ? { count: t.scatter } : null; let edge = '', endless = '', wide = 0;
     if (sc) {
       const cnt = Math.round(num(sc.count ?? sc.n, 2, 400, 12)), side = Math.max(1, Math.round((Math.sqrt(cnt) - 1) / 2)), area = num(sc.area ?? sc.radius, R * 2, 800, Math.max(R * 2.6 * (side * 2 + 1), 20)), cell = Math.max(area / (side * 2 + 1), R * 2.3), j = Math.max(cell / 2 - R * 1.15, 0) * 0.85;
       const lane = t.slide && Array.isArray(t.lane) ? t.lane : null; if (lane) endless = `max(abs(p.x-${F(c[0])})-${F(cell * (side + 0.5) + R)},abs(p.y-${F(c[1])})-${F(R * 1.3)})`; lines.push(`vec2 ce=${lane ? `vec2(clamp(floor(q.x/${F(cell)}+.5),${F(-side)},${F(side)}),clamp(floor(q.z/${F(cell)}+.5),floor((uW-${F(c[2] + 14)})/${F(cell)}),floor((uW+${F(100 - c[2])})/${F(cell)})))` : `clamp(floor(q.xz/${F(cell)}+.5),${F(-side)},${F(side)})`};q.xz-=ce*${F(cell)};float eb=${F(cell / 2)}-max(abs(q.x),abs(q.z));float hs=h2(ce+${F(id * 7.3)});${lane ? `{float x=ce.x*${F(cell)}+${F(at[0])}+(hs-.5)*${F(2 * j)};if(x>${F(lane[0] - R * 0.8)}&&x<${F(lane[1] + R * 0.8)})q.y+=999.;}` : `if(length(ce*${F(cell)}+${`vec2(${F(at[0])},${F(at[2])})`})<${F(Math.min(R * 0.8 + 2.5, 14))})q.y+=999.;`}q.xz-=(vec2(hs,h2(ce*1.7+${F(id)}))-.5)*${F(2 * j)};q.xz=rot(hs*6.3)*q.xz;gK=.55+.6*fract(hs*17.);q.y+=${F(cy)};q/=gK;q.y-=${F(cy)};`);
@@ -273,14 +273,16 @@ export function compose(feed, HEAD, PERSON) {
     } else if (rep) {
       const cn = Array.isArray(rep.count ?? rep.n) ? vec(rep.count ?? rep.n, 1, 60, [1, 1, 1]).map(Math.round) : null, st = Array.isArray(rep.step) ? vec(rep.step, -200, 200, [0, 0, 0]) : [0, 0, num(rep.step, -200, 200, box[2] * 1.6)], k = Math.round(num(rep.count ?? rep.n, 1, 60, 5));
       const axes = [0, 1, 2].filter((i) => Math.abs(st[i]) > 0.01); const diag = !cn && axes.length > 1;
-      if (diag) { const L2 = st.reduce((a, x) => a + x * x, 0); lines.push(`q-=${V(st)}*clamp(floor(dot(q,${V(st)})/${F(L2)}+.5),0.,${F(k - 1)});`); bound += Math.sqrt(L2) * k; } else for (const i of axes) { const m = cn ? cn[i] : k, s = Math.abs(st[i]); lines.push(`q.${'xyz'[i]}-=${F(st[i])}*clamp(floor(q.${'xyz'[i]}/${F(st[i])}+.5),0.,${F(m - 1)});`); bound += s * m; }
+      const long = shape === 'tube' ? (vec(t.to, -400, 400, [0, 0, 0])).map((x, i) => Math.abs(x - vec(t.at, -400, 400, [0, 0, 8])[i]) + 0.05) : yaw ? [Math.max(box[0], box[2]), box[1], Math.max(box[0], box[2])] : box; // copies wider than the space between them overlap: the nearest one alone would be cut off at the edge of its place
+      if (!kit && !cn && axes.length) wide = Math.min(6, Math.max(0, Math.ceil((Math.min(...axes.map((i) => long[i] / Math.abs(st[i]))) - 1.02) / 2))); const near = wide ? '+gRo' : '';
+      if (diag) { const L2 = st.reduce((a, x) => a + x * x, 0); lines.push(`q-=${V(st)}*clamp(floor(dot(q,${V(st)})/${F(L2)}+.5)${near},0.,${F(k - 1)});`); bound += Math.sqrt(L2) * k; } else for (const i of axes) { const m = cn ? cn[i] : k, s = Math.abs(st[i]); lines.push(`q.${'xyz'[i]}-=${F(st[i])}*clamp(floor(q.${'xyz'[i]}/${F(st[i])}+.5)${near},0.,${F(m - 1)});`); bound += s * m; }
       slope = Math.min(slope, 0.85);
     }
     const tw = num(t.twist, -3, 3, 0), wp = num(t.warp, 0, 1, 0); if (tw) { pre.push(`q.xz=rot(q.y*${F(tw / Math.max(box[1], 0.5))}*3.)*q.xz;`); }
     if (kit) { if (scale !== 1) pre.push(`q/=${F(scale)};`); pre.push(`q.y+=${F(cy / scale)};`); }
     const mul = (tw ? 0.6 : 1) * (wp ? 0.7 : 1); const disp = wp ? `d.x+=${F(wp * Math.min(...box) * 0.35 / scale)}*(n3(q*${F((2.2 / Math.max(Math.min(...box), 0.05)) * scale)}+${F(id)})-.5);` : '';
     fns.push(`vec3 q${id}(vec3 p){gK=1.;${slip}${lines.join('').replace('float eb=', 'gB=')}${pre.join('')}return q;}`.replaceAll('eb', 'gB'));
-    fns.push(`vec2 d${id}(vec3 p){vec3 p0=p;${endless ? '' : slip}float b=${endless || `length(p-${V(c)})-${F(bound)}`};if(b>.6)return vec2(b,0.);vec3 q=q${id}(p0);gWk=${t.stride ? '1.' : '0.'};${kit?.pre ? kit.pre(t) : ''}vec2 d=${expr};${disp}d.x*=${F(scale * mul)}*gK;${edge.replaceAll('eb', 'gB')}return d;}`);
+    fns.push(`vec2 d${id}(vec3 p){vec3 p0=p;${endless ? '' : slip}float b=${endless || `length(p-${V(c)})-${F(bound)}`};if(b>.6)return vec2(b,0.);vec3 q=q${id}(p0);gWk=${t.stride ? '1.' : '0.'};${kit?.pre ? kit.pre(t) : ''}vec2 d=${expr};${wide ? `for(int i=1;i<=${wide};i++)for(int j=0;j<2;j++){gRo=j==0?float(i):-float(i);q=q${id}(p0);vec2 e=${expr};if(e.x<d.x)d=e;}gRo=0.;` : ''}${disp}d.x*=${F(scale * mul)}*gK;${edge.replaceAll('eb', 'gB')}return d;}`);
     const k = num(t.blend, 0, 6, 0), isGlass = !t.cut && matOf(t.mat, t.color, kit ? kit.mat : 'plain')[0] === 8;
     const veil = !t.cut && (pick(MATS, t.mat, '') && matOf(t.mat)[0] === 32 || t.solid === false) ? num(t.opacity, 0.15, 0.95, 0.55) : 0; if (t.ripple && ripples.length < 3) { const rp = typeof t.ripple === 'object' ? t.ripple : {}; ripples.push([c, color(rp.color || t.light, [0.6, 0.75, 1]), num(rp.speed, 0.1, 6, 1)]); }
     calls.push(t.cut ? `r.x=max(r.x,-d${id}(p).x);` : `${veil ? `if(fract(gDi+${F((id * 0.381966) % 1)})<${F(veil)}){` : ''}${isGlass ? 'if(gG<.5){' : ''}d=d${id}(p);${k ? `{float o=r.x;r.x=smin(o,d.x,${F(k)});if(d.x<o)r.y=${F(id * 32)}+d.y;}` : `if(d.x<r.x)r=vec2(d.x,${F(id * 32)}+d.y);`}${isGlass ? '}' : ''}${veil ? '}' : ''}`);
@@ -324,7 +326,7 @@ export function compose(feed, HEAD, PERSON) {
   const starry = stars > 0 ? `{vec3 a=abs(d);vec2 e=a.x>a.y&&a.x>a.z?d.yz/a.x:a.y>a.z?d.xz/a.y:d.xy/a.z,q;float o;${layer(70, 0.05 * stars, 0.32, 1, 3)}${stars > 0.3 ? layer(120, 0.09 * stars, 0.36, 0.9, 11) : ''}${stars > 0.75 ? layer(190, 0.14, 0.5, 0.42, 29) + `{float z=dot(d,normalize(vec3(.42,.72,-.36))),w=exp(-z*z*14.),k=fbm(d.xy*4.+d.z*3.);c+=vec3(.62,.68,.95)*w*(.05+.2*k*k);${layer(210, 0.2, 0.36, 0.8, 47).replace('c+=', 'c+=w*')}c*=1.-.45*w*smoothstep(.52,.72,fbm(d.yz*7.+d.x*5.));}` : ''}c+=.03*${F(stars)}*vec3(.7,.75,1.)*pow(fbm(d.xy*3.+d.z*2.),3.)*4.;}` : '';
   const high = f.below && f.flight ? airGLSL(f, bright, low) : '';
   const src = `${HEAD}${PERSON}
-uniform vec3 uE,uF;uniform vec4 uK;uniform float uW;float gK,gB,gG,gT,gSp,gGs,gRf,gH;vec3 gAl,gEm;
+uniform vec3 uE,uF;uniform vec4 uK;uniform float uW;float gRo,gK,gB,gG,gT,gSp,gGs,gRf,gH;vec3 gAl,gEm;
 ${[...lib].map((l) => LIB[l]).join('\n')}
 float gDi;
 ${fns.join('\n')}
@@ -478,7 +480,7 @@ export function footprints(f) {
     const k = KIT[w] ? w : KIT[ALIAS[w]] ? ALIAS[w] : '', kit = KIT[k], at = vec(t.at, -400, 400, [0, 0, 8]).map((x, i) => x + (i === 0 ? off[0] : i === 2 ? off[1] : 0)); let b;
     if (kit) { b = typeof kit.box === 'function' ? kit.box(t) : kit.box; const want = Array.isArray(t.size) ? Math.max(...t.size.map((x) => num(x, 0, 400, 0))) : num(t.size, 0, 400, 0); if (want) b = b.map((x) => (x * want) / Math.max(...b)); } else b = Array.isArray(t.size) ? vec(t.size, 0.01, 800, [1, 1, 1]) : Array(3).fill(num(t.size, 0.01, 800, 1));
     if (b[1] < 0.25) continue; const yaw = (num(Array.isArray(t.turn) ? t.turn[0] : t.turn, -720, 720, 0) * Math.PI) / 180, thin = /portal|arch|ring|frame|ribs|gate/.test(k || w), rp = t.repeat && typeof t.repeat === 'object' ? t.repeat : null, st = rp ? (Array.isArray(rp.step) ? vec(rp.step, -200, 200, [0, 0, 0]) : [0, 0, num(rp.step, -200, 200, b[2] * 1.6)]) : null, n = rp ? Math.min(30, num(Array.isArray(rp.count) ? Math.max(...rp.count.map(Number)) : rp.count, 1, 60, 5)) : 1;
-    for (let i = 0; i < n; i++) list.push({ name: String(t.name || t.role || t.kind || t.shape).slice(0, 30).toLowerCase(), at: st ? at.map((x, j) => x + st[j] * i) : at, w: thin ? 0.01 : b[0], d: thin ? 0.01 : b[2], low: at[1] - 0.1, high: thin ? 0 : at[1] + b[1], yaw });
+    for (let i = 0; i < n; i++) list.push({ name: String(t.name || t.role || t.kind || t.shape).slice(0, 30).toLowerCase(), label: String(t.name || t.role || t.kind || t.shape).slice(0, 40), alive: /^(person|being|astronaut|beast)$/.test(k), at: st ? at.map((x, j) => x + st[j] * i) : at, w: thin ? 0.01 : b[0], d: thin ? 0.01 : b[2], low: at[1] - 0.1, high: thin ? 0 : at[1] + b[1], yaw });
   }
   plans.set(key, { n: key.length, list }); return list;
 }

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { GM_PROMPT, PLANNER_PROMPT, NOTEBOOK_PROMPT, CHRONICLE_PROMPT } from './public/gm-prompt.js';
 import { PICTURE_PROMPT } from './public/proof.js';
+import { DRAW_PROMPT } from './public/artist.js';
 
 const PORT = Number(process.env.PORT || 4927);
 const VOICE = { model: process.env.OMEGA_VOICE_MODEL || 'claude-sonnet-5-6', effort: process.env.OMEGA_VOICE_EFFORT || 'low' };
@@ -146,6 +147,7 @@ http.createServer(async (req, res) => {
       if (url === '/api/turn') return await turn(req, res);
       if (url === '/api/plan') return await plan(req, res);
       if (url === '/api/ask') return await plan(req, res, VOICE, NOTEBOOK_PROMPT);
+      if (url === '/api/draw') return await plan(req, res, VOICE, DRAW_PROMPT);
       if (url === '/api/look') return await plan(req, res, VOICE, PICTURE_PROMPT);
       if (url === '/api/chapter') return await plan(req, res, VOICE, CHRONICLE_PROMPT);
       return json(res, 404, {});

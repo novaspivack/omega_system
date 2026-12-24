@@ -4,6 +4,16 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.3.0
+
+- Every picture is now made after the words are finished, by an artist who reads all of them first. The words appear at once, and the picture follows a little later.
+- If a picture can't be made, the monitor says so, and a click tries again.
+- Animals look like the animals they are. A horse is a horse, and a cat is the size of a cat.
+- People lean and bend to reach things, can lay a hand on somebody else, and wear the colours the words give them.
+- Knees and elbows are slimmer.
+- You are no longer invited to "go through" a person.
+- **Is there a newer version?** on the first screen tells you whether your copy is out of date, and how to get the new one.
+
 ## 1.2.0
 
 - Pictures are drawn from the finished words, so what you read is what you see.

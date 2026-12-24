@@ -3,6 +3,7 @@
 //   hosted page  -> the viewer's own Claude account
 import { GM_PROMPT, PLANNER_PROMPT, NOTEBOOK_PROMPT, CHRONICLE_PROMPT } from './gm-prompt.js';
 import { PICTURE_PROMPT } from './proof.js';
+import { DRAW_PROMPT } from './artist.js';
 import { compose } from './archive.js';
 
 // How much of the transcript goes along each turn, in bytes. A page on claude.ai may send
@@ -34,6 +35,10 @@ function serverBrain() {
       const res = await fetch('/api/chapter', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ brief }) });
       if (!res.ok) throw fail('upstream'); return (await res.json()).text;
     },
+    async draw(brief) {
+      const res = await fetch('/api/draw', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ brief }) });
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw fail(e.code || 'upstream', e.detail); } return (await res.json()).text;
+    },
     async look(brief, shots) {
       const images = await Promise.all((shots || []).map((b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); })));
       const res = await fetch('/api/look', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ brief, images }) }); if (!res.ok) throw fail('upstream'); return (await res.json()).text;
@@ -62,6 +67,7 @@ function hostedBrain() {
     },
     async ask(brief, onText) { const sample = await get(); try { await sample([{ role: 'user', content: `${NOTEBOOK_PROMPT}\n\n${brief}` }], { cache: false, model: 'claude-sonnet-5-6', modelTier: 'default', effort: 'low', onText: ({ delta }) => onText(delta) }); } catch (e) { throw wrap(e); } },
     async chapter(brief) { const sample = await get(); return (await sample([{ role: 'user', content: `${CHRONICLE_PROMPT}\n\n${brief}` }], { cache: false, fast: false, model: 'claude-sonnet-5-6', modelTier: 'default', effort: 'low' })).text; },
+    async draw(brief) { const sample = await get(); try { return (await sample([{ role: 'user', content: `${DRAW_PROMPT}\n\n${brief}` }], { cache: false, fast: false, model: 'claude-sonnet-5-6', modelTier: 'default', effort: 'low' })).text; } catch (e) { throw wrap(e); } },
     async look(brief, shots) { const sample = await get(), can = shots?.length && (await Promise.resolve(sample.limits?.()).catch(() => null))?.images; eye = new AbortController(); return (await sample([{ role: 'user', content: `${PICTURE_PROMPT}\n\n${brief}` }], { cache: false, fast: false, model: 'claude-sonnet-5-6', modelTier: 'default', effort: 'low', signal: eye.signal, ...(can ? { images: shots } : {}) })).text; },
     async plan(brief) {
       const sample = await get();

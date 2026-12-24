@@ -20,6 +20,7 @@ mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 float box(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
 float cap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-r;}
+float limb(vec3 p,vec3 a,vec3 b,float r,float s){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-mix(r,s,h);} // a cap that narrows from r to s
 float ell(vec3 p,vec3 r){float k0=length(p/r),k1=length(p/(r*r));return k0*(k0-1.)/max(k1,1e-4);}
 float tor(vec3 p,vec2 t){return length(vec2(length(p.xz)-t.x,p.y))-t.y;}
 float cyl(vec3 p,float r,float h){vec2 d=abs(vec2(length(p.xz),p.y))-vec2(r,h);return min(max(d.x,d.y),0.)+length(max(d,0.));}
@@ -249,13 +250,13 @@ vec2 person(vec3 p,float role,float pose){
  float s=role>7.5&&role<8.5?.64:1.;p/=s;if(pose>3.5&&pose<4.5)p=vec3(p.x,p.z+.85,.14-p.y);float sit=step(4.5,pose);p.y+=.4*sit;
  float side=p.x<0.?-1.:1.,wk=pose>.5&&pose<1.5?1.:0.,sw=wk*sin(uT*2.6)*side*.2;p.y+=.006*sin(uT*1.3+role);vec3 a=vec3(abs(p.x),p.yz);
  vec2 r=vec2(9.,0.);
- vec3 kn=sit>.5?vec3(.11,.9,-.44):vec3(.1,.48,sw*.5-.02),ft=sit>.5?vec3(.11,.5,-.44):vec3(.1,.1,sw+.03);float leg=min(cap(a,vec3(.09,.9,0),kn,.078),cap(a,kn,ft,.058));r=mn(r,leg,12.);
+ vec3 kn=sit>.5?vec3(.11,.9,-.44):vec3(.1,.48,sw*.5-.02),ft=sit>.5?vec3(.11,.5,-.44):vec3(.1,.1,sw+.03);float leg=smin(limb(a,vec3(.09,.9,0),kn,.082,.055),limb(a,kn,ft,.053,.043),.02);r=mn(r,leg,12.);
  r=mn(r,ell(a-vec3(.105,ft.y-.05,ft.z-.07),vec3(.052,.05,.13)),14.);
  float to=smin(ell(p-vec3(0,1.2,0),vec3(.185,.33,.125)),cap(a,vec3(0,1.42,.01),vec3(.16,1.41,.01),.075),.09);
  if(role>1.5&&role<2.5||role>3.5&&role<4.5){float y=clamp((1.-p.y)/.5,0.,1.);to=smin(to,max(ell(vec3(p.x,0,p.z),vec3(.17+.06*y,1.,.125+.06*y)),abs(p.y-.8)-.25),.05);}
  vec3 sh=vec3(s<.9?.185:.215,1.41,.01),el=vec3(.265,1.14,.03-sw*.4),ha=vec3(.245,.9,-.06-sw*.9);
  if(pose>1.5&&pose<2.5&&side>0.){el=vec3(.3,1.27,-.24);ha=vec3(.26,1.5,-.42);}if(pose>2.5&&pose<3.5){el=vec3(.27,1.13,-.06);ha=vec3(.21,1.08,-.34);}if(sit>.5){el=vec3(.27,1.13,-.04);ha=vec3(.13,1.,-.3);}
- to=smin(to,min(cap(a,sh,el,.05),cap(a,el,mix(el,ha,.86),.041)),.04);r=mn(r,to,11.);
+ to=smin(to,min(limb(a,sh,el,.053,.041),limb(a,el,mix(el,ha,.86),.041,.034)),.04);r=mn(r,to,11.);
  r=mn(r,ell(a-ha,vec3(.034,.05,.04)),13.);if(pose>1.5&&pose<2.5&&side>0.)r=mn(r,cap(a,ha,ha+vec3(0,.11,-.02),.026),13.);
  float hk=s<.9?1.34:1.;vec3 hp=(p-vec3(0,1.5,0))/hk+vec3(0,1.5,0);
  float hd=smin(ell(hp-vec3(0,1.665,-.005),vec3(.078,.115,.095))*hk,cap(p,vec3(0,1.45,.015),vec3(0,1.58,.01),.045),.04);hd=smin(hd,(length(hp-vec3(0,1.655,-.1))-.012)*hk,.02);r=mn(r,hd,13.);
