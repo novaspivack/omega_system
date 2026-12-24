@@ -22,7 +22,7 @@ There is no script and no list of right commands. Claude improvises the whole th
 
 Created by **Nova Spivack**, built with Claude.
 
-**Version 1.1.1** ([what changed](CHANGELOG.md))
+**Version 1.2.0** ([what changed](CHANGELOG.md))
 
 > **Spoilers.** This page gives nothing important away, unless you open the folded section under [Try cheat mode](#try-cheat-mode). The source does: [`public/gm-prompt.js`](public/gm-prompt.js) and [`public/director.js`](public/director.js) contain every secret in the game. Play first.
 
@@ -193,6 +193,7 @@ Open <http://localhost:4927>. Each game is kept in its own folder in `sessions/`
 | `public/notebook.js` | The notebook and possessions: what they keep, how it looks, and what its assistant is told |
 | `public/scenes.js`, `public/vectors.js` | The camera feeds and displays, all drawn in code |
 | `public/build.js` | Turns a described place into a three-dimensional picture |
+| `public/body.js` | Bodies that can take any position, reach for things and hold them |
 | `public/air.js` | The world seen from the air: maps of real cities, invented ones, and open country |
 | `public/drive.js` | Steering: where a machine is and what it can reach |
 | `public/stage.js` | Makes the picture agree with the words: everyone mentioned is there and in view; works out what was clicked |

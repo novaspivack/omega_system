@@ -4,6 +4,15 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.2.0
+
+- Pictures are drawn from the finished words, so what you read is what you see.
+- People and aliens can take any position: knocking, kneeling, dancing, reaching for something, holding or wearing anything. There is no list of gestures.
+- Anything can be drawn, from its outline, even if nobody thought of it beforehand.
+- The camera moves to where the action can be seen, and people face the way they should.
+- The furthest place in the game is far stranger.
+- A group is right in the first picture.
+
 ## 1.1.1
 
 - Groups are drawn whole. When the words say twelve people, twelve are there, seated, lit and in view.

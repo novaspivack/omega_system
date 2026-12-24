@@ -376,6 +376,16 @@ const TABLES = {
     'Places there are made of one another. The kitchen is what the hallway looks like from inside the cupboard, and the cupboard is on the table, open, with somebody\'s sleeve in it.',
     'Whatever is not being spoken of is in the room. It sits with them, plainly, and gets up and leaves as soon as it is mentioned.',
   ],
+  'One plain thing in the realm beyond the Crysilae, and what it really is (always: nothing there is solid, every object is something for whole universes below, and touching one sends rings down that begin or end worlds)': [
+    'A cup of tea with a skin on it, moved one hand\'s breadth last night. That was the war. There is a ring on the table where it used to stand.',
+    'A kitchen drawer that sticks. It is death, and nobody has ever got it all the way open; what can be seen at the back of it is somebody the player knew.',
+    'A coat on a hook, with a hole in the pocket. It is gravity, and everything anyone has ever lost went through the hole and is in the lining.',
+    'A loose thread on the arm of a chair. It is the one thing that all the universes have in common, and somebody has been pulling at it while they think.',
+    'A saucer left out for something. Our universe is the milk. Something comes in the night and drinks a little, and it is getting tamer.',
+    'A light left on in the passage. It is the reason that anybody anywhere has ever hoped, and there is a note beside the switch about the bill.',
+    'A child\'s drawing on the wall of a round face with big eyes. It is the Crysilae, all of them, and it is signed, and it is not finished.',
+    'A plate being dried by someone, round and round, for longer than there have been stars. It is ours. They are being careful because there is a chip in it.',
+  ],
   'What the last time left behind (always: the Nordics burned the surface sixty-six million years ago to destroy an earlier fleet, and it killed the dinosaurs)': [
     'Survivors. A few of that first fleet dug in very deep and slept, and the lowest shaft of one of the new bases has just broken into the place.',
     'A dissenter. One Nordic refused the order, and was left here as a punishment. That one is still alive, and lives quietly near a fossil bed.',

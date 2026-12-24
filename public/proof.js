@@ -5,6 +5,7 @@
 import { GM_PROMPT } from './gm-prompt.js';
 import { overhead } from './air.js';
 import { census } from './stage.js';
+import { asWritten } from './body.js';
 
 const NOT = /\b(no|not|never|without|stops?|stopped|no longer|used to|if|would|could)\b/i;
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : typeof v === 'string' ? { shape: v } : {});
@@ -49,7 +50,7 @@ How pictures are described:
 ${guide()}`;
 
 export function proofBrief(feed, words, second, others = []) {
-  const { frame, told, went, auto, flight, ...f } = feed, n = census(feed); return `THE WORDS THE PLAYER HAS JUST READ:\n${String(words || '').slice(-5000) || '(only the caption)'}\n\n${others.length ? `THE SAME REPLY ALSO OPENED OTHER PICTURES: ${others.join('; ')}. This one is "${feed.title || feed.cam || feed.scene}". Hold it only to the words that are about it, and never add what belongs in the others.\n\n` : ''}CAPTION UNDER THE PICTURE:\n${f.caption || '(none)'}\n\nTHE PICTURE'S DESCRIPTION:\n${JSON.stringify(f).slice(0, 14000)}\n\n${n?.all ? `COUNTED BY THE PAGE: ${n.all} ${n.all === 1 ? 'person or being is' : 'people and beings are'} in the description, and about ${n.shown} can be told apart from where the camera stands.\n\n` : ''}${second ? 'You corrected this picture a moment ago. These frames show the result. Give an update only if something the words claim still cannot be seen.\n\n' : ''}Answer with the JSON object only.`;
+  const { frame, told, went, auto, flight, ...f } = feed, n = census(feed); if (f.things) f.things = asWritten(f.things); return `THE WORDS THE PLAYER HAS JUST READ:\n${String(words || '').slice(-5000) || '(only the caption)'}\n\n${others.length ? `THE SAME REPLY ALSO OPENED OTHER PICTURES: ${others.join('; ')}. This one is "${feed.title || feed.cam || feed.scene}". Hold it only to the words that are about it, and never add what belongs in the others.\n\n` : ''}CAPTION UNDER THE PICTURE:\n${f.caption || '(none)'}\n\nTHE PICTURE'S DESCRIPTION:\n${JSON.stringify(f).slice(0, 14000)}\n\n${n?.all ? `COUNTED BY THE PAGE: ${n.all} ${n.all === 1 ? 'person or being is' : 'people and beings are'} in the description, and about ${n.shown} can be told apart from where the camera stands.\n\n` : ''}${second ? 'You corrected this picture a moment ago. These frames show the result. Give an update only if something the words claim still cannot be seen.\n\n' : ''}Answer with the JSON object only.`;
 }
 const KEYS = ['below', 'from', 'drive', 'things', 'add', 'inside', 'sky', 'fog', 'lamps', 'camera', 'ground', 'groundColor', 'hills', 'ambient', 'lamp', 'light', 'air', 'underwater', 'outside', 'outsideColor', 'caption', 'osd', 'sound', 'color', 'people', 'cannot', 'travel', 'vision', 'light', 'detail', 'place', 'anomaly'];
 export function readProof(text) {
