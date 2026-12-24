@@ -1,0 +1,18 @@
+# What changed
+
+The game's own version number is on the cover page and in the Games window. ("Omega System 9.2.7" is the name of the computer in the story, so it never changes.)
+
+Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
+
+## 1.0.0
+
+The first release.
+
+- An open-ended story, improvised live by Claude, with live pictures, sound, voices, documents and drawings.
+- Pictures that are checked against the words, and corrected when something is missing.
+- Robots, vehicles and craft that you can drive.
+- Flights over real places, laid out from their own maps: New York, London, Paris, Washington and others, with the ground passing below.
+- New pictures and documents wait in the chat as cards, so the monitor never jumps.
+- A notebook that fills itself in. Everything in its transcript can be opened again.
+- Hints and puzzle help, and a cheat mode in which you can do anything at all.
+- Saved games, long games, and saving to a file.

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Omega System 9.2.7</title>
+<meta name="claude:search" content="A dark conspiracy thriller game played through a computer terminal. The player types commands into a hidden archive about UFOs and uncovers files, live camera feeds, captive beings and an approaching fleet, all improvised by Claude. Text adventure, interactive fiction, hacking terminal, X-Files style mystery.">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&family=Reenie+Beanie&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" hidden>
+  <header id="bar">
+    <span id="node" role="navigation" aria-label="Where you are">Area 51</span>
+    <span id="clearance" hidden></span>
+    <span id="trace" hidden><span>trace</span><i><b></b></i></span>
+    <span id="lives" hidden></span>
+    <span class="sp"></span>
+    <button id="btn-cheat" hidden title="Turn cheat mode off"><span>Cheat mode </span><span class="short">Cheat </span>on</button>
+    <button id="unsaved" hidden title="Open Games and save this one to a file">Not being saved</button>
+    <button id="btn-book">Notebook <b id="book-n" hidden>0</b></button>
+    <button id="btn-bag">Possessions</button>
+    <button id="btn-sound" aria-pressed="true">Sound on</button>
+    <button id="btn-games">Games</button>
+  </header>
+  <p id="goal" hidden><b>Goal</b> <span id="goal-text"></span> <button id="btn-hint" title="One clear next step, without the big secrets">Hint</button> <button id="btn-know">What do I know?</button></p>
+  <div id="fight" hidden role="status" aria-label="Battle"></div>
+  <div id="stage">
+    <section id="term" aria-label="Terminal">
+      <div id="out" role="log" aria-live="polite"></div>
+      <div id="wait" hidden></div>
+      <div id="next" hidden aria-label="Suggestions"></div>
+      <form id="ask" autocomplete="off">
+        <label id="prompt" for="cmd">omega&gt;</label>
+        <span id="field"><span id="mirror" aria-hidden="true"></span><input id="cmd" type="text" maxlength="1000" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" enterkeyhint="send" aria-label="Command"></span>
+      </form>
+    </section>
+    <section id="monitor" hidden aria-label="Monitor">
+      <div id="tabs" role="tablist"></div>
+      <div id="view"></div>
+    </section>
+  </div>
+  <div id="talk" hidden>
+    <div id="talk-top"><span><b id="talk-who"></b> <span id="talk-role"></span></span><span id="talk-act"></span></div>
+    <div id="talk-tray" hidden></div>
+  </div>
+  <nav id="dock" aria-label="System"><button id="dock-bag">Possessions</button><button data-cmd="open files">Files</button><button data-cmd="show cameras">Cameras</button><button data-cmd="who is online?">People</button><button data-cmd="open hangars">Hangars</button><button data-cmd="open containment">Cells</button><button data-cmd="open labs">Labs</button><button data-cmd="open gates">Gates</button><button data-cmd="open remote links">Remote</button><button data-cmd="show map">Map</button><button data-cmd="help">Help</button></nav>
+  <div id="hud" aria-hidden="true" hidden></div>
+</main>
+
+<section id="book" role="dialog" aria-label="Notebook" hidden>
+  <header><h2>Notebook</h2><input class="nb-find" type="search" placeholder="Search everything you have found" aria-label="Search the notebook"><button class="nb-close">Close</button></header>
+  <nav class="nb-tabs" aria-label="Notebook sections"></nav>
+  <div class="nb-main">
+    <div class="nb-body" tabindex="-1"></div>
+    <aside class="nb-ask" aria-label="Ask the notebook"><h3>Ask the notebook</h3><div class="nb-thread" aria-live="polite"></div><form autocomplete="off"><input type="text" maxlength="600" placeholder="What connects these people?" aria-label="Your question"><button>Ask</button></form></aside>
+  </div>
+</section>
+
+<div id="cover">
+  <div class="cover-in">
+    <canvas id="cover-cv" width="640" height="400" aria-hidden="true"></canvas>
+    <div class="cover-tx">
+      <h1>Omega System</h1>
+      <p>You have broken into the computer system at Area 51. Open files, watch the cameras, and talk to whoever is down there.</p>
+      <p>Or type <b>cheat mode</b> and do literally anything you want. Spoilers await.</p>
+      <div class="row"><button id="connect">Connect</button><button id="resume" hidden>Resume last game</button><button id="games-open" hidden>Saved games</button></div>
+      <p class="fine">A work of generative open-world fiction, created by Nova Spivack (<a href="https://www.novaspivack.com" target="_blank" rel="noopener">www.novaspivack.com</a>), and improvised live by Claude. Every person, file and event is invented. Best with headphones, in the dark.</p>
+      <p class="fine"><button id="load-file" class="plain">Load a game from a file</button> <span class="version">Game version 1.0.0</span></p>
+    </div>
+  </div>
+</div>
+
+<dialog id="games" aria-label="Your games">
+  <h2>Your games</h2>
+  <div id="g-list"></div>
+  <p id="g-note" role="status"></p>
+  <p class="fine"><span class="version">Game version 1.0.0</span><span id="g-checks"></span></p>
+  <div class="row"><button id="g-new">New game</button><button id="g-load">Load from a file</button><button id="g-cheat">Cheat mode</button><button id="g-close">Close</button></div>
+</dialog>
+<input id="g-file" type="file" accept=".json,application/json" hidden>
+<script type="module" src="main.js"></script>
+</body>
+</html>

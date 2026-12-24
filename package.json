@@ -1,0 +1,16 @@
+{
+  "name": "omega-system",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A conspiracy thriller played through a terminal, improvised live by Claude.",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}
