@@ -24,7 +24,7 @@ There is no script and no list of right commands. Claude improvises the whole th
 
 Created by **Nova Spivack**, built with Claude.
 
-**Version 1.6.0** ([what changed](CHANGELOG.md))
+**Version 1.7.0** ([what changed](CHANGELOG.md))
 
 > **Spoilers.** This page gives nothing important away, unless you open the folded section under [Try cheat mode](#try-cheat-mode). The source does: [`public/gm-prompt.js`](public/gm-prompt.js) and [`public/director.js`](public/director.js) contain every secret in the game. Play first.
 
@@ -104,6 +104,7 @@ Cheat mode gives you things to try as soon as you turn it on. Type `cheat mode` 
 - *Try hacking from the DMT realm into the realm beyond it.*
 - *Fly an alien reproduction vehicle over New York City at night.*
 - *Go to the base in Antarctica.*
+- *Step inside a soldier's memory of the night of the Roswell crash.*
 - *Ride the maglev from Groom Lake to the deep base under Denver.*
 - *Stand on the bridge of a Space Force destroyer near the rings of Saturn.*
 
@@ -157,7 +158,7 @@ tell him I'm from maintenance
 - Your **notebook**, at the top right, [fills itself in](#your-notebook). If you lose the thread, open it.
 - Your **possessions**, beside the notebook, hold whatever you pick up, with what is written on it and what you have learned that it does. Try things in places they were never meant for.
 - You have three **respawns**, and wake at your last checkpoint. **Life cells**, hidden all over, give you more. Running out is not the end.
-- When a place has a machine in it, click the picture and **steer with the arrow keys**. Tell a robot to drive somewhere and it sets off by itself; any arrow key takes the wheel. **Up** and **down** make a robot hover and land, and take a craft higher or lower, all the way into space.
+- When a place has a machine in it, click the picture and **steer with the arrow keys**. Tell a robot to drive somewhere and it sets off by itself; any arrow key takes the wheel. Tap a key for a small move; hold it down and you gather speed, up to twice as fast. **Up** and **down** make a robot hover and land, and take a craft higher or lower, all the way into space.
 - **Look closer.** Zoom into any camera picture with the wheel, a pinch or the + and − buttons, and drag to look around. Click something to find out what it is and how far away it is, then press *Inspect it*.
 - Listen. If the screen says a tone is on, it is on, quietly.
 - Not everyone you meet uses words. You can **gesture, play notes, and give or show things**.

@@ -1,10 +1,11 @@
 // Vector displays drawn on a 2D canvas: tracking plots, spectra, charts, maps.
 import { LAND } from './land.js';
+import { clip } from './protocol.js';
 
 const INK = '#cdd6c6', DIM = 'rgba(205,214,198,.64)', FAINT = 'rgba(205,214,198,.14)', RED = '#ff5136', AMB = '#e2a94f', BLU = '#a5b6ff';
 const num = (v, d) => (Number.isFinite(+v) && v !== null && v !== '' ? +v : d);
 const arr = (v) => (Array.isArray(v) ? v : []);
-const str = (v, n = 60) => String(v ?? '').slice(0, n);
+const str = (v, n = 60) => clip(v, n);
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 const statusInk = (s) => ({ breach: RED, event: RED, locked: AMB, dark: DIM }[s] || INK);
 const text = (g, s, x, y, c = INK, size = 12, align = 'left') => { g.fillStyle = c; g.font = `${size}px "IBM Plex Mono", Menlo, monospace`; g.textAlign = align; g.fillText(s, x, y); };

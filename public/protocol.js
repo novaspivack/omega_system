@@ -4,6 +4,10 @@
 const BLOCKS = new Set(['doc', 'figure']);
 const VOICES = { '## ': 'head', '!! ': 'alarm', '>> ': 'human', '<< ': 'entity', '~~ ': 'dim' };
 
+// Text that is too long for its place ends after a whole word, with a sign that there was more; never in the middle of one.
+export function clip(v, n = 200) {
+  const s = String(v ?? ''); if (s.length <= n) return s; const cut = s.slice(0, n - 1), at = cut.search(/\s\S*$/); return `${(at > n * 0.5 ? cut.slice(0, at) : cut).replace(/[\s,;:(\-]+$/, '')}…`;
+}
 const plain = (s) => s.replace(/\*\*(?!\*)/g, ''); // a terminal has no bold
 
 function balanced(s) {

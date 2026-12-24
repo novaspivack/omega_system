@@ -21,7 +21,15 @@ export const way = (name, alive) => !alive && WAY.test(word(name).split(/\s+(?:t
 // How a thing is spoken of: a person's own name takes no "the", and nothing takes two.
 export const called = (n) => { const s = String(n?.label || n?.name || '').trim(); return /^(the|a|an|my|your|his|her|their|its|our|some|two|three|four)\s/i.test(s) || (n?.alive && /^\p{Lu}/u.test(s) && !/^\p{Lu}{2,}$/u.test(s) && !/^(Guard|Scientist|Technician|Doctor|Soldier|Officer|Pilot|Nurse|Engineer|Child|Civilian)$/.test(s)) || (n?.alive && /\s\p{Lu}/u.test(s)) || /['’]s\s|\s(\d+|[A-Z]|[A-Z]?-?\d+[A-Z]?)$/.test(s) ? s : `the ${s}`; };
 
-// keys: {ahead, side, rise} each -1..1. Returns true if the view changed.
+// Holding a key: a tap is a small, exact move; held on, it gathers speed until it goes twice as fast. That counts for
+// everything that can be steered, ahead, back, up and down. Turning stays even, so that one can still aim.
+const TAP = 0.4, GATHER = 1.4, TOP = 2, holds = new WeakMap();
+export function rush(feed, keys, dt) {
+  const h = holds.get(keys) || {}; holds.set(keys, h); let most = 1; const k = { side: keys.side };
+  for (const x of ['ahead', 'rise']) { const way = Math.sign(keys[x]); if (h[x]?.way !== way) h[x] = { way, t: 0 }; else if (way) h[x].t += Math.min(dt, 0.12); const q = Math.max(0, Math.min(1, (h[x].t - TAP) / GATHER)), by = 1 + (TOP - 1) * q * q * (3 - 2 * q); k[x] = keys[x] * by; if (way) most = Math.max(most, by); }
+  if (most === 1) return step(feed, k, dt); const a = step(feed, k, dt / 2), b = step(feed, k, dt / 2); return a || b; // in two short moves, so that nothing is ever jumped over
+}
+// keys: {ahead, side, rise}: which way, and how hard (1 is the usual speed). Returns true if the view changed.
 // A robot on the ground stands on whatever is under it: it climbs stairs and ramps, comes down when it leaves an
 // edge, and can lift off, hover and land. Where its feet are is kept in the camera, next to where its eye is.
 const STEP = 0.4;
@@ -31,19 +39,19 @@ function stance(feed, e) {
 }
 export function step(feed, keys, dt) {
   const kind = mode(feed), still = !(keys.ahead || keys.side || keys.rise); if (!kind || (still && !(kind === 'ground' && feed.camera?.live && feed.camera.fall))) return false; if (feed.flight && !feed.inside) return still ? false : fly(feed, keys, dt); if (kind === 'fly' && adrift(feed)) return still ? false : sail(feed, keys, dt);
-  const e = eye(feed), dx = e.to[0] - e.at[0], dz = e.to[2] - e.at[2], flat = Math.hypot(dx, dz) || 0.001, legs = kind === 'ground' ? stance(feed, e) : null;
+  const hard = Math.max(1, Math.abs(keys.ahead)), lifts = 2.6 * Math.max(1, Math.abs(keys.rise)), e = eye(feed), dx = e.to[0] - e.at[0], dz = e.to[2] - e.at[2], flat = Math.hypot(dx, dz) || 0.001, legs = kind === 'ground' ? stance(feed, e) : null;
   let slope = Math.max(-0.35, Math.min(0.35, (e.to[1] - e.at[1]) / Math.hypot(flat, e.to[1] - e.at[1])));
   const yaw = Math.atan2(dx, dz) + keys.side * dt * 1.15, v = (Number(feed.speed) > 0 ? Math.min(40, +feed.speed) : SPEED[kind]) * dt * keys.ahead;
   const from = [...e.at], at = [from[0] + Math.sin(yaw) * v, from[1], from[2] + Math.cos(yaw) * v], roof = feed.inside ? (Array.isArray(feed.inside.size) ? +feed.inside.size[1] || 3.2 : 3.2) * 0.9 : 120;
   if (!legs) at[1] = Math.max(0.6, Math.min(120, at[1] + keys.rise * dt * SPEED[kind] * 0.6));
-  else if (keys.rise > 0) { const up = Math.min(roof - legs.tall, legs.feet + dt * 2.6), head = up + legs.tall; if (!footprints(feed).some((b) => b.high && !b.climb && b.low + 0.1 > legs.feet + legs.tall * 0.8 && b.low < head && b.top > head && inside(b, at, 0.1))) legs.feet = Math.max(legs.feet, up); legs.hover = true; legs.v = 0; }
-  else if (keys.rise < 0) { legs.feet -= dt * 2.6; legs.v = 0; }
+  else if (keys.rise > 0) { const up = Math.min(roof - legs.tall, legs.feet + dt * lifts), head = up + legs.tall; if (!footprints(feed).some((b) => b.high && !b.climb && b.low + 0.1 > legs.feet + legs.tall * 0.8 && b.low < head && b.top > head && inside(b, at, 0.1))) legs.feet = Math.max(legs.feet, up); legs.hover = true; legs.v = 0; }
+  else if (keys.rise < 0) { legs.feet -= dt * lifts; legs.v = 0; }
   const low = legs ? legs.feet : at[1] - 0.4, solid = footprints(feed).filter((b) => b.high && b.low < (legs ? legs.feet + legs.tall : at[1]) && b.high > low + (legs ? STEP : 0) && !(b.flat && b.low < low)), hit = (p) => solid.find((b) => inside(b, p, 0.45) && (!legs || topAt(b, p) > low + STEP));
   let bump = null; if (v && !hit(from)) { bump = hit(at); if (bump) { if (!hit([at[0], at[1], from[2]])) at[2] = from[2]; else if (!hit([from[0], at[1], at[2]])) at[0] = from[0]; else { at[0] = from[0]; at[2] = from[2]; } } }
   const far = Math.hypot(at[0], at[2]); let edge = false; if (!feed.inside && far > REACH) { at[0] *= REACH / far; at[2] *= REACH / far; edge = true; }
   let fall = false; if (legs) {
-    const f = floorAt(feed, at, (keys.rise < 0 ? low + dt * 2.6 : low) + STEP);
-    if (f === null) legs.hover = true; else if (legs.feet <= f) { legs.feet = legs.hover || keys.rise < 0 ? f : Math.min(f, legs.feet + dt * 3.2); legs.v = 0; if (keys.rise <= 0) legs.hover = false; } else if (!legs.hover) { legs.v = Math.min(8, legs.v + dt * 7); legs.feet = Math.max(f, legs.feet - legs.v * dt); }
+    const f = floorAt(feed, at, (keys.rise < 0 ? low + dt * lifts : low) + STEP);
+    if (f === null) legs.hover = true; else if (legs.feet <= f) { legs.feet = legs.hover || keys.rise < 0 ? f : Math.min(f, legs.feet + dt * 3.2 * hard); legs.v = 0; if (keys.rise <= 0) legs.hover = false; } else if (!legs.hover) { legs.v = Math.min(8, legs.v + dt * 7); legs.feet = Math.max(f, legs.feet - legs.v * dt); }
     fall = !legs.hover && f !== null && Math.abs(legs.feet - f) > 0.005; at[1] = legs.feet + legs.tall;
   }
   if (legs && keys.rise) { const f = floorAt(feed, at, legs.feet + 0.05), up = f === null ? 0 : legs.feet - f; slope += (-Math.min(0.35, Math.max(0, up - 1) * 0.06) - slope) * Math.min(1, dt * 1.5); } // the higher it hovers, the more it looks down
@@ -75,7 +83,7 @@ function sail(feed, keys, dt) {
   if (keys.side) { const a = keys.side * dt * 0.9, c = Math.cos(a), s = Math.sin(a); look = [look[0] * c + look[2] * s, look[1], look[2] * c - look[0] * s]; }
   const pace = (gap) => Math.max(1.5, Math.min(60, gap * 0.45)), low = Math.min(...list.map((o) => o.dist - o.girth)), glide = (dir, d) => { for (const o of list) { if (o.dist === Infinity) continue; const v = add3(o.dir.map((x) => x * o.dist), dir, -d), l = Math.max(size3(v), o.girth * HULL); o.dir = turn3(v); if (l <= o.girth * HULL * 1.0001) edge = o.name; o.dist = l; } };
   const go = (dir, d) => { const to = add3(at, dir, d); if (!near.some((o) => { const g = gapTo(o.b, to); return g < 2 && g < o.gap; })) at = to; };
-  if (keys.ahead) { const dir = look.map((x) => x * keys.ahead), front = near.find((o) => dot3(dir, o.dir) > 0.5); go(dir, dt * pace(front ? front.gap : near[0] ? near[0].gap + 20 : 40)); if (!(front && front.gap < 200) && low < Infinity) glide(dir, low * 0.35 * dt); }
+  if (keys.ahead) { const dir = look.map((x) => x * Math.sign(keys.ahead)), hard = dt * Math.abs(keys.ahead), front = near.find((o) => dot3(dir, o.dir) > 0.5); go(dir, hard * pace(front ? front.gap : near[0] ? near[0].gap + 20 : 40)); if (!(front && front.gap < 200) && low < Infinity) glide(dir, low * 0.35 * hard); }
   if (keys.rise && main) {
     if (main.b) go(main.dir, -keys.rise * dt * pace(main.gap + 3)); else { const o = list.find((x) => x.name === main.name && x.kind === main.kind && x.dist === main.dist), alt = o.dist - o.girth; glide(o.dir, -alt * (Math.exp(keys.rise * dt * 0.55) - 1)); go(o.dir, -keys.rise * dt * 5); }
     const now = main.b ? main : list.find((x) => x.name === main.name && x.kind === main.kind), off = Math.acos(Math.max(-1, Math.min(1, dot3(look, now.dir)))), r = main.b ? now.r : Math.asin(Math.min(0.9999, now.girth / now.dist)), most = Math.max(r * 0.75, 0.05); // keep it in the picture as it shrinks

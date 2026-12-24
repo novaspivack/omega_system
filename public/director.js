@@ -1,5 +1,6 @@
 import { search, story, pick } from './archive.js';
 import { report } from './drive.js';
+import { clip } from './protocol.js';
 import { bare, gist } from './artist.js';
 // Everything that makes one playthrough differ from the next, and the pacing
 // engine that nudges the game master turn by turn. No DOM in here.
@@ -479,7 +480,7 @@ const whole = (v, a, b, d) => { const n = Math.round(Number(v)); return Number.i
 const MOVES = { poor: [0, 1, 2], fair: [1, 3, 1], good: [3, 5, 0], brilliant: [5, 9, -9] }; // least and most done to them, then what is added to what comes back
 export function engage(game, o) {
   const a = whole(o.armour, 4, 20, 10), s = whole(o.strength, 2, 60, 10); if (game.battle) return game.battle;
-  return (game.battle = { robot: String(o.robot || 'ROVER').slice(0, 24), foe: String(o.foe).slice(0, 40), armour: a, armourMax: a, strength: s, strengthMax: s, tools: (Array.isArray(o.tools) ? o.tools : []).map((t) => String(t).slice(0, 28)).filter(Boolean).slice(0, 4), round: 0 });
+  return (game.battle = { robot: String(o.robot || 'ROVER').slice(0, 24), foe: String(o.foe).slice(0, 40), armour: a, armourMax: a, strength: s, strengthMax: s, tools: (Array.isArray(o.tools) ? o.tools : []).map((t) => clip(t, 60)).filter(Boolean).slice(0, 4), round: 0 });
 }
 export function odds(game) {
   const b = game.battle, r = rng(game.seed ^ Math.imul(b.round + 1, 0x51ed27) ^ Math.imul(b.strengthMax * 64 + b.armourMax, 0x9e3779b1)), bite = 1 + Math.min(4, Math.floor(b.strength / 9));

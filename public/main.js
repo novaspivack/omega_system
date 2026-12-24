@@ -1,7 +1,7 @@
 import { aloft } from './air.js';
-import { mode, step, near, heading, cruise, restart, underWay, called, lift, distance, SAID } from './drive.js';
+import { mode, rush, near, heading, cruise, restart, underWay, called, lift, distance, SAID } from './drive.js';
 import { newGame, composeTurn, composeBrief, planDue, bootText, remember, recall, newLife, die, MOST, engage, exchange, disengage, invent } from './director.js';
-import { Parser } from './protocol.js';
+import { Parser, clip as str } from './protocol.js';
 import { SceneGL, GL_SCENES, photograph } from './scenes.js';
 import { pointed, outline } from './stage.js';
 import { settled, prose, proofBrief, readProof } from './proof.js';
@@ -20,7 +20,6 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const str = (v, n = 200) => String(v ?? '').slice(0, n);
 
 const brain = createBrain();
 let game = null, busy = false, turning = false, token = 0;
@@ -144,7 +143,7 @@ function glitch(g) { if (instant || calm) return; const a = $('app'); a.style.se
 function setState(o) {
   const s = game.state, was = { ...s };
   for (const [k, hi] of [['clearance', 9], ['trace', 100], ['act', 5]]) if (Number.isFinite(+o[k]) && o[k] !== null) s[k] = clamp(Math.round(+o[k]), k === 'act' ? 1 : 0, hi);
-  if (o.prompt) s.prompt = str(o.prompt, 48); if (o.node) s.node = str(o.node, 60); if (o.notes) s.notes = str(o.notes, 1400); if (Number.isFinite(parseInt(o.keys, 10))) s.keys = clamp(parseInt(o.keys, 10), 0, 2); if ('place' in o || (o.node && s.node !== was.node)) s.place = str(o.place || '', 900); if (o.goal) s.goal = str(o.goal, 120); if (o.known) s.known = str(Array.isArray(o.known) ? o.known.join(' ') : o.known, 900); if (Array.isArray(o.open)) s.open = o.open.map((x) => str(x, 140).trim()).filter(Boolean).slice(0, 5); if (Array.isArray(o.next)) s.next = o.next.map((x) => str(x, 60).trim()).filter(Boolean).slice(0, 3);
+  if (o.prompt) s.prompt = str(o.prompt, 48); if (o.node) s.node = str(o.node, 60); if (o.notes) s.notes = str(o.notes, 1400); if (Number.isFinite(parseInt(o.keys, 10))) s.keys = clamp(parseInt(o.keys, 10), 0, 2); if ('place' in o || (o.node && s.node !== was.node)) s.place = str(o.place || '', 900); if (o.goal) s.goal = str(o.goal, 240); if (o.known) s.known = str(Array.isArray(o.known) ? o.known.join(' ') : o.known, 900); if (Array.isArray(o.open)) s.open = o.open.map((x) => str(x, 240).trim()).filter(Boolean).slice(0, 5); if (Array.isArray(o.next)) s.next = o.next.map((x) => str(x, 240).trim()).filter(Boolean).slice(0, 3);
   if (!instant && s.clearance > was.clearance) play('contact'); if (!instant && s.trace >= 70 && was.trace < 70) play('alarm');
   if (game.cheat && !instant) s.trace = 0; else if (game.hinting && !instant) s.trace = Math.min(s.trace, was.trace);
   if (keeping) { flushPlaces(); if (s.goal && s.goal !== was.goal) record(game, 'goal', s.goal, '', when()); if (s.clearance > was.clearance) record(game, 'clearance', `Clearance raised to ${s.clearance}`, '', when()); settle(game); }
@@ -163,9 +162,11 @@ function renderState() {
 
 // Suggestions. The player can always type something else.
 function renderNext() {
+// Games saved before 1.7.0 kept only the first 60 characters of a suggestion; the story itself still has all of it.
+const entire = (x) => { if (x.length !== 60) return x; const said = String(game.log.findLast?.((m) => m.role === 'assistant')?.content || ''), i = said.indexOf(JSON.stringify(x).slice(0, -1)); try { return i < 0 ? x : JSON.parse(said.slice(i).match(/^"(?:[^"\\]|\\.)*"/)[0]); } catch { return x; } };
   if (game) crumbs(game.state.node);
   const list = [...(game.state.next || [])], w = $('next'); w.hidden = busy || game.over || !!game.life?.down || !list.length;
-  w.replaceChildren(...list.map((x) => { const b = el('button', '', x); b.type = 'button'; b.onclick = () => submit(x); return b; }));
+  w.replaceChildren(...list.map(entire).map((x) => { const b = el('button', '', x); b.type = 'button'; b.onclick = () => submit(x); return b; }));
 }
 $('dock').addEventListener('click', (e) => { const c = e.target.closest('button')?.dataset.cmd; if (c) submit(c); });
 
@@ -232,8 +233,8 @@ function feedView(tab) {
   const wait = !!tab.data.pending; if (!vec) cv.style.visibility = wait ? 'hidden' : ''; if (!wait && mode(tab.data)) { scr.tabIndex = 0; scr.classList.add('drive'); scr.setAttribute('aria-label', 'Live camera. Steer with the arrow keys.'); scr.onpointerdown = () => scr.focus({ preventScroll: true }); } scr.append(cv); if (!vec) scr.tabIndex = 0; if (wait) tab.tuning = true; const sig = !vec && tab.tuning ? new Signal(el('canvas'), calm) : null; if (sig) scr.append(sig.canvas); const ui = { scr, tl: el('div', 'osd tl'), tr: el('div', 'osd tr'), bl: el('div', 'osd bl'), under: el('div', 'under'), sig };
   if (!vec) { scr.append(ui.tl, ui.tr, ui.bl); if (tab.data.scene === 'flir') scr.append(el('div', 'hair')); } tab.ui = ui; ui.spot = el('div', 'spotbar'); ui.spot.hidden = true; view.append(scr, ui.spot, ui.under); if (wait) { waits(tab); scr.onclick = () => { if (tab.data.pending === 'failed') repaint(tab); }; } else if (!vec && !scene3d.dead) optics(tab); dress(tab);
   if (!vec && scene3d.dead) { ui.bl.textContent = 'NO CARRIER. This display needs WebGL.'; return; }
-  let prev = 0; const loop = (t) => { if (active !== tab) return; raf = requestAnimationFrame(loop); if (document.hidden || t - prev < 30) return; if (wait) { cv.style.visibility = 'hidden'; prev = t; hunt(tab, t); clock(ui); return; } const dt = t - prev; prev = t; const age = (t - tab.at) / 1000;
-    if (!vec) { const sec = Math.min(dt, 120) / 1000, by = tab.ok === true && age > 0.8 && cruise(tab.data, keys, sec), go = by || step(tab.data, keys, sec); if (calm && by) for (let i = 0; i < 1500 && cruise(tab.data, keys, 0.05); i++); if (go) steer(tab); if (go !== tab.going) { tab.going = go; motor(go, mode(tab.data) || 'ground'); } }
+  let prev = 0; const loop = (t) => { if (active !== tab) return; raf = requestAnimationFrame(loop); if (document.hidden || t - prev < 30) return; if (wait) { cv.style.visibility = 'hidden'; prev = t; rush(null, keys, 0); hunt(tab, t); clock(ui); return; } const dt = t - prev; prev = t; const age = (t - tab.at) / 1000;
+    if (!vec) { const sec = Math.min(dt, 120) / 1000, by = tab.ok === true && age > 0.8 && cruise(tab.data, keys, sec), go = by || rush(tab.data, keys, sec); if (calm && by) for (let i = 0; i < 1500 && cruise(tab.data, keys, 0.05); i++); if (go) steer(tab); if (go !== tab.going) { tab.going = go; motor(go, mode(tab.data) || 'ground'); } }
     if (vec) tab.hits = drawVector(cv, tab.data, age + 20, mouse, age); else { const ok = scene3d.draw(tab.data, age + 11, mouse); if (ui.sig) lock(tab, t, ok === true); ui.under.style.visibility = ui.sig && !ui.locked ? 'hidden' : ''; if (ok === true && age > 2 && scene3d.settled && !tab.data.recorded && !tab.shot && scene3d.goal.k < 1.02) still(tab, cv); marker(tab); if (ok !== tab.ok) { tab.ok = ok; ui.bl.dataset.wait = ok === 'wait' ? (ui.sig ? 'ACQUIRING PICTURE  SIGNAL 99%' : 'ACQUIRING PICTURE') : ok ? '' : 'NO PICTURE'; } if (dt < 1000) scene3d.pace(dt); clock(ui); } };
   raf = requestAnimationFrame(loop);
 }
@@ -279,14 +280,14 @@ function marker(tab) { // keeps the bracket on the thing while the camera moves
 function clock(ui) { const d = new Date(), p = (n, k = 2) => String(n).padStart(k, '0'); ui.time.textContent = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}:${p(Math.floor(d.getMilliseconds() / 40))}`; }
 function dress(tab) {
   const { ui, data: d } = tab; if (!ui) return; ui.time = el('div'); ui.tl.replaceChildren(el('div', d.scene === 'object' || d.recorded ? '' : 'rec', `${d.recorded ? 'RECORDED  ' : ''}${str(d.cam || (d.scene === 'object' ? 'EVIDENCE PHOTOGRAPH' : 'LIVE'), 30)}`), el('div', '', str(d.title, 60))); ui.tr.replaceChildren(...(d.scene === 'object' ? [] : [ui.time])); ui.bl.replaceChildren(...(Array.isArray(d.osd) ? d.osd : []).slice(0, 5).map((x) => el('div', '', str(x, 60)))); clock(ui);
-  ui.under.replaceChildren(); if (d.caption) ui.under.append(el('p', '', str(d.caption, 300)));
+  ui.under.replaceChildren(); if (d.caption) ui.under.append(el('p', '', str(d.caption, 600)));
   const how = d.pending ? null : mode(d); if (how) { // the wheel
     const pad = el('div', 'pad'), key = (label, name, k, n) => { const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-label', name); const on = (e) => { e.preventDefault(); keys[k] = n; }, off = () => { if (keys[k] === n) keys[k] = 0; }; b.onpointerdown = on; b.onpointerup = b.onpointerleave = b.onpointercancel = off; b.onkeydown = (e) => { if (/^(Enter| )$/.test(e.key)) on(e); }; b.onkeyup = off; b.oncontextmenu = (e) => e.preventDefault(); return b; };
     pad.append(key('◀', 'turn left', 'side', -1), key('▲', 'ahead', 'ahead', 1), key('▼', 'back', 'ahead', -1), key('▶', 'turn right', 'side', 1)); pad.append(key('up', 'rise', 'rise', 1), key('down', 'sink', 'rise', -1));
     ui.wheel = el('span', 'dim'); ui.act = el('span', 'act'); pad.append(ui.wheel, ui.act); ui.under.append(pad); ui.said = ''; steer(tab, true);
   }
   const c = d.recorded ? [] : Array.isArray(d.controls) ? d.controls.slice(0, 6) : [];
-  if (d.recorded && !d.plate) { const w = el('div', 'ctl'), b = el('button', '', 'go back there'); b.onclick = () => submit(`go back to ${d.title || d.cam}`); w.append(b); ui.under.append(w); } if (c.length) { const w = el('div', 'ctl'); for (const x of c) { const b = el('button', '', str(typeof x === 'object' ? x?.label : x, 28)); b.onclick = () => submit(`[${str(d.cam || d.title || d.scene, 40)}] ${b.textContent}`); w.append(b); } ui.under.append(w); }
+  if (d.recorded && !d.plate) { const w = el('div', 'ctl'), b = el('button', '', 'go back there'); b.onclick = () => submit(`go back to ${d.title || d.cam}`); w.append(b); ui.under.append(w); } if (c.length) { const w = el('div', 'ctl'); for (const x of c) { const b = el('button', '', str(typeof x === 'object' ? x?.label : x, 120)); b.onclick = () => submit(`[${str(d.cam || d.title || d.scene, 40)}] ${b.textContent}`); w.append(b); } ui.under.append(w); }
   ui.under.hidden = !ui.under.childElementCount;
 }
 const keys = { ahead: 0, side: 0, rise: 0 }, KEY = { ArrowUp: ['ahead', 1], w: ['ahead', 1], ArrowDown: ['ahead', -1], s: ['ahead', -1], ArrowLeft: ['side', -1], a: ['side', -1], ArrowRight: ['side', 1], d: ['side', 1], e: ['rise', 1], q: ['rise', -1] };
@@ -320,7 +321,7 @@ function figure(d) {
   const copy = (src) => { if (!TAGS.has(src.localName) || ++n > 400) return null; const e = document.createElementNS(NS, src.localName); for (const a of src.attributes) if (ATTR.test(a.name) && !/url\s*\(|javascript:/i.test(a.value)) e.setAttribute(a.name, a.value); for (const c of src.childNodes) { if (c.nodeType === 3) { if (/^(text|tspan)$/.test(src.localName)) e.append(c.data); } else if (c.nodeType === 1) { const k = copy(c); if (k) e.append(k); } } return e; };
   const raw = String(d.body || ''), a = raw.indexOf('<svg'), b = raw.lastIndexOf('</svg>'); const doc = new DOMParser().parseFromString(a >= 0 ? raw.slice(a, b < 0 ? undefined : b + 6) : '', 'text/html'); const s = doc.querySelector('svg'); const svg = s && copy(s);
   if (svg) { if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 400 300'); svg.removeAttribute('width'); svg.removeAttribute('height'); if (!svg.getAttribute('fill')) svg.setAttribute('fill', 'none'); if (!svg.getAttribute('stroke')) svg.setAttribute('stroke', 'currentColor'); svg.querySelectorAll('text').forEach((t) => { if (!t.getAttribute('stroke')) t.setAttribute('stroke', 'none'); if (!t.getAttribute('fill') || t.getAttribute('fill') === 'none') t.setAttribute('fill', 'currentColor'); }); wrap.append(svg); } else wrap.append(el('p', 'dim', 'PLATE UNREADABLE'));
-  const u = el('div', 'under'); if (d.caption) u.append(el('p', '', str(d.caption, 300))); return [wrap, u];
+  const u = el('div', 'under'); if (d.caption) u.append(el('p', '', str(d.caption, 600))); return [wrap, u];
 }
 
 /* ---------- keeping everything ---------- */
@@ -447,7 +448,7 @@ function settleSure() { sure?.querySelectorAll('button').forEach((b) => { b.disa
 async function askSure() {
   print('!! Are you sure? Spoilers await.'); const mine = token; await drained(); if (mine !== token || !game) return; settleSure(); const w = el('div', 'ln ref sure'), b = (t, on) => { const x = el('button', '', t); x.type = 'button'; x.onclick = () => { settleSure(); if (busy) return; if (on) cheat(true); else print('~~ Cheat mode stays off.'); }; w.append(x); }; b('Yes', true); b('No', false); sure = w; out.append(w); toEnd();
 }
-const IDEAS = ['Go to the DMT realm', 'Try hacking from the DMT realm into the realm beyond it', 'Fly an alien reproduction vehicle over New York City at night', 'Go to the base in Antarctica', 'Ride the maglev from Groom Lake to the deep base under Denver', 'Stand on the bridge of a Space Force destroyer near the rings of Saturn'];
+const IDEAS = ['Go to the DMT realm', 'Try hacking from the DMT realm into the realm beyond it', 'Fly an alien reproduction vehicle over New York City at night', 'Go to the base in Antarctica', 'Step inside a soldier\'s memory of the night of the Roswell crash', 'Ride the maglev from Groom Lake to the deep base under Denver', 'Stand on the bridge of a Space Force destroyer near the rings of Saturn'];
 function ideas() { // things to try, to click: they stay in the text, and "cheat mode" brings them back
   print('Things to try, or ask for anything else:'); const mine = token; drained().then(() => { if (mine !== token || !game) return; for (const x of IDEAS) { const w = el('div', 'ln ref'), b = el('button', '', x); b.type = 'button'; b.onclick = () => { if (!busy) submit(x); }; w.append(b); out.append(w); } toEnd(); });
 }

@@ -4,6 +4,12 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.7.0
+
+- Hold an arrow key down and you gather speed, up to twice as fast. A short tap is still a small, exact move. This works for everything you can steer: robots, vehicles, aircraft, submarines and spaceships, and for going up and down too. Turning stays even, so you can aim.
+- Suggested commands and the buttons under a picture are always whole. They used to be cut off in the middle of a word.
+- Cheat mode has a seventh thing to try: step inside somebody's memory of one event.
+
 ## 1.6.0
 
 - Cheat mode gives you things to try: six orders to click, from the DMT realm to the rings of Saturn. Type `cheat mode` again to see them again.
