@@ -50,6 +50,7 @@ function hostedBrain() {
   const get = async () => { const s = await ready; if (!s) throw fail('unavailable'); return s; };
   const wrap = (e) => (e?.code ? fail({ session_expired: 'not_granted', sampling_disabled: 'unavailable', not_declared: 'unavailable', capability_disabled: 'unavailable' }[e.code] || e.code) : fail('upstream'));
   return {
+    able: () => ready.then(Boolean, () => false), // false for a visitor who came by a shared link: the game answers only in a copy of their own
     stop() { ctl?.abort(); },
     unlook() { eye?.abort(); }, // the player's own turn comes first
     async turn(game, content, onText, extra) {

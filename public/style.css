@@ -96,7 +96,7 @@ h2{font-size:22px;line-height:1.1;margin:0;color:var(--head)}
 
 #cover{position:fixed;inset:0;z-index:60;background:#060706;overflow:auto}.cover-in{min-height:100%;display:grid;align-items:end;position:relative}
 #cover-cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cover-tx{position:relative;padding:clamp(20px,5vw,64px);padding-top:34vh;background:linear-gradient(transparent,#060706e0 62%)}
-h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 10px;color:var(--head);font-weight:600;letter-spacing:-.02em}.cover-tx p{margin:0 0 22px;font-size:17px;max-width:56ch}.cover-tx .fine{font-size:14px;color:#a5aea0;margin:22px 0 0}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 10px;color:var(--head);font-weight:600;letter-spacing:-.02em}.cover-tx p{margin:0 0 22px;font-size:17px;max-width:56ch}.cover-tx #visitor{border-left:2px solid var(--amb);padding-left:14px}.cover-tx .fine{font-size:14px;color:#a5aea0;margin:22px 0 0}
 .cover-tx button{min-height:46px;padding:10px 24px;background:#0a0c0b99;border-color:#6d776a}#connect{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}#connect:hover{background:#fff}
 dialog{background:#171c18;color:var(--ink);border:1px solid #4a5249;border-radius:4px;max-width:420px;padding:22px}dialog::backdrop{background:#000b}dialog p{margin:0 0 18px}
 .ending{border-top:1px solid var(--dim);margin-top:26px;padding-top:18px}.ending h2{margin-bottom:8px}.ending p{margin:0 0 16px}

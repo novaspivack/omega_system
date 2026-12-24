@@ -6,7 +6,11 @@
 
 **https://claude.ai/artifact/KMMxQcDxSNU92UaYq5ySiC**
 
-Open the link, sign in to Claude (a free account works), turn the sound on and press **Connect**. There is nothing to install.
+1. Open the link and sign in to Claude.
+2. Open the menu beside the game's name, at the top of the page, and choose **Duplicate**. That gives you your own private copy, because the shared page can't talk to Claude for visitors.
+3. In your copy, turn the sound on, press **Connect**, and allow it to use Claude when it asks.
+
+There is nothing to install, and nobody else can see your game.
 
 You can also run the game [on your own computer](#run-it-on-your-own-computer), outside Claude.
 
@@ -114,9 +118,9 @@ A great deal. There are many deeper secrets in Omega System: who is lying, what 
 
 ## Play it in Claude
 
-Omega System is a Claude **artifact**: a page that calls Claude for every reply, on your own Claude account. There is nothing to install and no key to set up.
+Omega System is a Claude **artifact**: a page that calls Claude for every reply. You play in your own copy of it, on your own Claude account. There is nothing to install and no key to set up.
 
-The quickest way in is [the game's own link](https://claude.ai/artifact/KMMxQcDxSNU92UaYq5ySiC). Anybody can look at the page, but to play you need to be signed in to Claude, because the replies count towards your own plan's usage and not the sender's. A free account can play too, with lower limits.
+Anybody can open [the game's link](https://claude.ai/artifact/KMMxQcDxSNU92UaYq5ySiC) and look at the page. To play, sign in to Claude and make your own copy with **Duplicate**, in the menu beside the game's name. Your copy and your saved games are private to you, and the replies count towards your own plan's usage. A copy doesn't change when the original does, so make a new one to get a newer version. To take a game with you, save it to a file first.
 
 Every reply counts towards your Claude plan's usage. The replies come from Claude Sonnet, and every few turns Claude Opus quietly plans ahead in the background. After a reply with a new picture, Claude also looks at that picture and corrects it if it doesn't show what the words say.
 

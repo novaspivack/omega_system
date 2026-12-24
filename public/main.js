@@ -397,7 +397,7 @@ const TROUBLE = {
   refused: ['~~ the system declined to answer that. try another way in.'],
   busy: ['~~ previous command still running.'],
   offline: ['!! CARRIER LOST', '~~ The local server is not answering. Start it, then repeat the command.'],
-  unavailable: ['!! NO STORY ENGINE', '~~ This page cannot reach Claude from here. Sign in at claude.ai, then open the link again. A free account works too.'],
+  unavailable: ['!! NO STORY ENGINE', '~~ This page cannot reach Claude from here. To play, sign in to Claude and make your own copy of the game: open the menu beside its name at the top of the page, choose Duplicate, and play in the copy.'],
 };
 
 /* ---------- turns ---------- */
@@ -546,6 +546,7 @@ async function resume(g) {
 }
 let coverRaf = 0;
 { // the cover: a live feed, before you are supposed to have one
+  brain.able?.().then((yes) => { $('visitor').hidden = yes; });
   $('connect').onclick = () => begin(); const [latest] = await saves.list().catch(() => []); if (latest) { $('resume').hidden = $('games-open').hidden = false; $('resume').onclick = async () => { await openGame(latest.id); if (!game) showGames(); }; }
   const c = $('cover-cv'), gl = new SceneGL(c, 480), pick = [{ scene: 'hangar', craft: 'saucer', crew: 3, light: 'dim', count: 1 }, { scene: 'hangar', craft: 'triangle', crew: 2, light: 'dim', count: 2 }, { scene: 'vista', place: 'moon', structure: 'spires', figure: true }, { scene: 'hangar', craft: 'orb', crew: 4, light: 'dim' }][Math.floor(Math.random() * 4)]; let prev = 0, m = [0, 0];
   addEventListener('pointermove', (e) => { m = [e.clientX / innerWidth * 2 - 1, 0]; }); const loop = (t) => { coverRaf = requestAnimationFrame(loop); if (t - prev < 40) return; const dt = t - prev; prev = t; gl.draw({ ...pick, anomaly: .08 }, t / 1000 + 9, m); if (dt < 1000) gl.pace(dt); if (calm) cancelAnimationFrame(coverRaf); }; if (!gl.dead) coverRaf = requestAnimationFrame(loop);
