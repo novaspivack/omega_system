@@ -24,7 +24,7 @@ There is no script and no list of right commands. Claude improvises the whole th
 
 Created by **Nova Spivack**, built with Claude.
 
-**Version 1.9.0** ([what changed](CHANGELOG.md))
+**Version 1.10.0** ([what changed](CHANGELOG.md))
 
 > **Spoilers.** This page gives nothing important away, unless you open the folded section under [Try cheat mode](#try-cheat-mode). The source does: [`public/gm-prompt.js`](public/gm-prompt.js) and [`public/director.js`](public/director.js) contain every secret in the game. Play first.
 

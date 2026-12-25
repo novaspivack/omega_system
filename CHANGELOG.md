@@ -4,6 +4,10 @@ The game's own version number is on the cover page and in the Games window. ("Om
 
 Versions go up like this: 1.0.1 fixes something, 1.1.0 adds something, 2.0.0 changes the game so much that old saved games may not open.
 
+## 1.10.0
+
+- There is somebody new to meet, if you go looking for whoever made it all.
+
 ## 1.9.0
 
 - Drag a picture and look anywhere: all the way round, straight up at the sky, straight down at the ground. *Look ahead* brings you back to where you started. When you can steer, forward goes where you are looking.

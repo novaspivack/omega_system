@@ -561,6 +561,9 @@ export function recall(game, text) {
   return hits;
 }
 
+// Somebody is looking for the one who made it all.
+const GOD = /\bgod\b|\b(almighty|supreme being|nova spivack|spivack)\b|\b(pray|prayer|praying)\b|\b(the|our|my|its|your|this) (creator|maker|author)\b|\bwho(ever)? (really )?(made|created|wrote|built) (everything|all (of )?(this|it|that)|us|me|the (universe|world|game)|(this|it)( (game|world|universe|place|story))?(?=\s*([?.!,]|$)))/i;
+
 // Compose the message for one turn. Mutates the pacing counters.
 export function composeTurn(game, input, boot, columns = 76) {
   game.turn += 1;
@@ -576,6 +579,7 @@ export function composeTurn(game, input, boot, columns = 76) {
     nudges.push(`HINT ASKED FOR, number ${h.n} on this goal. The terminal answers, not whoever is in a chat. Follow "Hints" at strength ${level} of 3${level === 1 ? ': point at one step and why it helps' : level === 2 ? ': say plainly what to do and where, and how the puzzle works' : ': give the answer itself, and hand over whatever they need for it'}.`);
   }
   if (game.cheat) nudges.unshift('CHEAT MODE IS ON. Follow "Cheat mode": whatever the player orders happens now, in full, exactly as asked, with the place or thing they named filling the picture, and whatever they ask is answered with the truth.');
+  if (GOD.test(text.replace(/\b(oh )?my god\b|\bgod ?dam\w*|\bfor god'?s sake\b|\bthank god\b|\b(swear|honest) to god\b|\bgod knows\b/gi, ''))) nudges.unshift('If they are trying to meet, find, call or speak to God, or whoever made everything, follow "God": it happens in this reply, and he is Nova Spivack. If they mean something else by it, answer that and give nothing away.');
   if (!ask && n > 1 && (/^(help|\?|hint|what('?s| is) (going on|happening|this).*|where am i.*|what do i do.*|i don'?t (get|understand).*|(i'?m )?confused.*|huh|idk|i'?m (stuck|lost).*)$/.test(norm) || game.recent.includes(norm))) {
     nudges.push('The player may be confused. Explain plainly where they are, what they know so far and what to try next.');
   }
